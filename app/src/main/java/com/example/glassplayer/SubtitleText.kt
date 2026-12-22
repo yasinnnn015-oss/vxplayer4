@@ -3,6 +3,7 @@ package com.example.glassplayer
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.LightingColorFilter
 import android.graphics.Typeface
 import android.os.Build
@@ -26,6 +27,9 @@ class OutlinedSubtitleView(context: Context) : View(context) {
     private var fillLayout: StaticLayout? = null
     private var text: String = ""
     private var borderPx = 3f
+    /** Centres the visible letters (not the font's line box) in the view's height. */
+    var centerInk = false
+    private val ink = Rect()
 
     init {
         // phone-wide "dark mode for all apps" (MIUI etc.) would invert the black border to white
@@ -84,14 +88,22 @@ class OutlinedSubtitleView(context: Context) : View(context) {
         }
         fillLayout = fill
         strokeLayout = if (borderPx > 0f) build(strokePaint, inner) else null
-        setMeasuredDimension(w, fill.height + pad() * 2)
+        var h = fill.height + pad() * 2
+        if (centerInk && MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY) h = MeasureSpec.getSize(heightSpec)
+        setMeasuredDimension(w, h)
     }
 
     override fun onDraw(canvas: Canvas) {
         // Reassert fixed colour at draw time in case a device theme/OEM modifies the paint.
         strokePaint.color = BLACK
         strokePaint.colorFilter = LightingColorFilter(0x000000, 0x000000)
-        canvas.translate(pad().toFloat(), pad().toFloat())
+        var top = pad().toFloat()
+        val fill = fillLayout
+        if (centerInk && fill != null && fill.lineCount == 1) {
+            fillPaint.getTextBounds(text, 0, text.length, ink)
+            top = height / 2f - (fill.getLineBaseline(0) + ink.exactCenterY())
+        }
+        canvas.translate(pad().toFloat(), top)
         strokeLayout?.draw(canvas)
         fillLayout?.draw(canvas)
     }

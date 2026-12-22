@@ -1211,15 +1211,15 @@ fun PlayerScreen(
                                             }
                                         }
                                     }
-                                    Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+                                    // same gap above and below the sample text
+                                    Box(Modifier.fillMaxWidth().padding(top = if (textTracks.isEmpty()) 4.dp else 0.dp).height(56.dp), contentAlignment = Alignment.Center) {
                                         val density = LocalDensity.current.density
                                         AndroidView(
-                                            factory = { OutlinedSubtitleView(it) },
+                                            factory = { OutlinedSubtitleView(it).apply { centerInk = true } },
                                             update = { it.set("نمونه زیرنویس", subSize * 300f * density, subFont, subColor, subBorder) },
-                                            modifier = Modifier.fillMaxWidth()
+                                            modifier = Modifier.fillMaxSize()
                                         )
                                     }
-                                    Spacer(Modifier.height(6.dp))
                                     Text("Font", color = Color.White.copy(0.7f), fontSize = 13.sp)
                                     Row(
                                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
@@ -1271,15 +1271,16 @@ fun PlayerScreen(
                                         listOf(0xFFFFEA05, 0xFFFF0000, 0xFF0000FF, 0xFF00FF00, 0xFFFFFFFF).forEach { c ->
                                             val argb = c.toInt()
                                             val sel = subColor == argb
-                                            val bw by animateDpAsState(if (sel) 3.dp else 1.dp, pressSpec(), label = "swBorder")
+                                            val bw by animateDpAsState(if (sel) 3.dp else 0.dp, pressSpec(), label = "swBorder")
                                             val sc by animateFloatAsState(if (sel) 1.16f else 1f, pressSpec(), label = "swScale")
-                                            val bc by animateColorAsState(if (sel) Purple else Color.White.copy(0.4f), glideSpec(240), label = "swColor")
+                                            val bc by animateColorAsState(if (sel) Purple else Color.Transparent, glideSpec(240), label = "swColor")
                                             Box(
                                                 Modifier.size(38.dp)
                                                     .graphicsLayer { scaleX = sc; scaleY = sc }
                                                     .clip(CircleShape)
                                                     .background(Color(argb))
-                                                    .border(bw.coerceAtLeast(0.dp), bc, CircleShape)
+                                                    // a 0.dp border would still draw a hairline, so there is none when not selected
+                                                    .then(if (bw > 0.5.dp) Modifier.border(bw, bc, CircleShape) else Modifier)
                                                     .clickable { subColor = argb }
                                             )
                                         }
