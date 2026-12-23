@@ -1233,7 +1233,7 @@ private fun VideoRow(
                                     frac <= 0f -> "New"
                                     else -> "${(frac * 100).toInt()}%"
                                 },
-                                color = if (done) Purple else Color.White.copy(0.75f),
+                                color = if (done) Color.White else Color.White.copy(0.75f),
                                 fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
                             )
                         }

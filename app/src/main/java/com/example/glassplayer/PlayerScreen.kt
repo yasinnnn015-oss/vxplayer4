@@ -335,7 +335,7 @@ fun PlayerScreen(
 
     val player = remember {
         // Smaller start-up buffers (playback begins after 0.5 s of data instead of 2.5 s),
-        // hardware-decoder fallback, and keyframe seeking so the +/-10 s buttons react at once.
+        // hardware-decoder fallback, and keyframe seeking so the +/-5 s buttons react at once.
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(15_000, 50_000, 250, 1_500)
             .setPrioritizeTimeOverSizeThresholds(true)
@@ -355,8 +355,8 @@ fun PlayerScreen(
                 androidx.media3.datasource.DefaultDataSource.Factory(context, http)
             ))
             .setLoadControl(loadControl)
-            .setSeekBackIncrementMs(10_000)
-            .setSeekForwardIncrementMs(10_000)
+            .setSeekBackIncrementMs(5_000)
+            .setSeekForwardIncrementMs(5_000)
             .build()
             .also { p ->
                 p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
@@ -478,7 +478,7 @@ fun PlayerScreen(
         val now = player.currentPosition
         if (ms < 0 && now <= 500L) return false
         if (ms > 0 && (player.playbackState == Player.STATE_ENDED || now >= max - 1000L)) return false
-        // exact, so a skip really moves 10 s and reaches the end: the nearest key frame can be
+        // exact, so a skip really moves 5 s and reaches the end: the nearest key frame can be
         // well before it, which let the same skip be repeated for ever
         player.setSeekParameters(SeekParameters.EXACT)
         player.seekTo((now + ms).coerceIn(0L, max))
@@ -499,7 +499,7 @@ fun PlayerScreen(
         saveProgress()
         player.pause()
         // rotate to portrait right away, so the library never shows up sideways for a moment
-        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         onBack()
     }
 
@@ -689,7 +689,6 @@ fun PlayerScreen(
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose {
             c.show(WindowInsetsCompat.Type.systemBars())
-            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             window.attributes = window.attributes.apply {
                 screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
             }
@@ -779,12 +778,12 @@ fun PlayerScreen(
                 Box(
                     Modifier.fillMaxSize()
                         .pointerInput(locked) {
-                            // adds up repeated taps on the same side while the bubble is still on screen: 10, 20, 30 …
+                            // adds up repeated taps on the same side while the bubble is still on screen: 5, 10, 15 …
                             fun skip(forward: Boolean) {
                                 // at the very start or end nothing moves, so the number stays as it is
-                                if (!seekBy(if (forward) 10_000 else -10_000)) return
-                                val icon = if (forward) Icons.Rounded.Forward10 else Icons.Rounded.Replay10
-                                seekSum[0] = if (hud?.icon == icon) seekSum[0] + 10 else 10L
+                                if (!seekBy(if (forward) 5_000 else -5_000)) return
+                                val icon = if (forward) Icons.Rounded.Forward5 else Icons.Rounded.Replay5
+                                seekSum[0] = if (hud?.icon == icon) seekSum[0] + 5 else 5L
                                 hud = Hud(
                                     icon, "${if (forward) "+" else "-"}${seekSum[0]}s",
                                     if (forward) Alignment.CenterEnd else Alignment.CenterStart
@@ -1033,7 +1032,7 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 20.dp else 10.dp)
                 ) {
-                    GlassButton(Icons.Rounded.Replay10, { seekBy(-10_000) }, size = 46.dp, iconSize = 26.dp)
+                    GlassButton(Icons.Rounded.Replay5, { seekBy(-5_000) }, size = 46.dp, iconSize = 26.dp)
                     GlassButton(
                         Icons.Rounded.SkipPrevious,
                         {
@@ -1064,7 +1063,7 @@ fun PlayerScreen(
                         },
                         modifier = Modifier.alpha(if (hasNext) 1f else 0.4f), size = 52.dp, iconSize = 30.dp
                     )
-                    GlassButton(Icons.Rounded.Forward10, { seekBy(10_000) }, size = 46.dp, iconSize = 26.dp)
+                    GlassButton(Icons.Rounded.Forward5, { seekBy(5_000) }, size = 46.dp, iconSize = 26.dp)
                 }
             }}
 
