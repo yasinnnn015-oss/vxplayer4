@@ -139,8 +139,35 @@ enum class SortMode(val label: String) {
     TimeDesc("Date  new → old")
 }
 
+/** A → Z ignoring case, with numbers compared by value: "Part 2" comes before "Part 10". */
+private fun compareNames(a: String, b: String): Int {
+    var i = 0
+    var j = 0
+    while (i < a.length && j < b.length) {
+        if (a[i] in '0'..'9' && b[j] in '0'..'9') {
+            var ei = i
+            while (ei < a.length && a[ei] in '0'..'9') ei++
+            var ej = j
+            while (ej < b.length && b[ej] in '0'..'9') ej++
+            val x = a.substring(i, ei).trimStart('0')
+            val y = b.substring(j, ej).trimStart('0')
+            val c = if (x.length != y.length) x.length - y.length else x.compareTo(y)
+            if (c != 0) return c
+            i = ei
+            j = ej
+        } else {
+            val c = a[i].uppercaseChar().lowercaseChar().compareTo(b[j].uppercaseChar().lowercaseChar())
+            if (c != 0) return c
+            i++
+            j++
+        }
+    }
+    return (a.length - i) - (b.length - j)
+}
+
+private val byName = Comparator<DeviceVideo> { a, b -> compareNames(a.name, b.name) }
+
 private fun sortVideos(list: List<DeviceVideo>, mode: SortMode): List<DeviceVideo> {
-    val byName = compareBy<DeviceVideo, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
     // the media list arrives newest first
     return when (mode) {
         SortMode.TimeDesc -> list
@@ -482,6 +509,7 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                         listState = videoList, list = sorted, query = query, showSearch = showSearch,
                         onToggleSearch = { showSearch = !showSearch; if (!showSearch) query = "" },
                         onQuery = { query = it },
+                        lastVideo = settings.getString("last_video", null),
                         granted = granted, sortMode = sortMode, showSort = showSort, prefs = prefs,
                         onToggleSort = { showSort = !showSort },
                         onSort = { m ->
@@ -490,8 +518,11 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                         },
                         onAllow = { permLauncher.launch(requiredPermissions()) },
                         onPlayAt = { i ->
-                            val l = sorted ?: emptyList()
-                            onPlay(l.map { PlayItem(it.uri, it.name) }, i)
+                            val shown = sorted ?: emptyList()
+                            // previous / next always go by name A → Z, however the list is sorted
+                            val queue = shown.sortedWith(byName)
+                            val start = queue.indexOfFirst { it.id == shown[i].id }.coerceAtLeast(0)
+                            onPlay(queue.map { PlayItem(it.uri, it.name) }, start)
                         },
                         onMore = { v -> dlg = Dlg.Menu(v) },
                         selectionMode = selectionMode,
@@ -570,8 +601,8 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                             GlassOptionRow("Rename", false, {
                                 renameText = d.v.name.substringBeforeLast('.', d.v.name)
                                 dlg = Dlg.Rename(d.v)
-                            })
-                            GlassOptionRow("Delete", false, { dlg = Dlg.Delete(d.v) })
+                            }, icon = PencilIcon)
+                            GlassOptionRow("Delete", false, { dlg = Dlg.Delete(d.v) }, icon = TrashIcon)
                         }
                     }
                 }
@@ -639,6 +670,7 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
 private fun LibraryPage(
     listState: LazyListState,
     list: List<DeviceVideo>?,
+    lastVideo: String?,
     query: String,
     showSearch: Boolean,
     onToggleSearch: () -> Unit,
@@ -775,6 +807,7 @@ private fun LibraryPage(
                         fadeOutSpec = tween(120)
                     ),
                     selectionMode = selectionMode, selected = v.id in selectedIds,
+                    lastWatched = v.uri.toString() == lastVideo,
                     onClick = { if (selectionMode) onToggleSelect(v) else onPlayAt(i) },
                     onLongClick = { if (selectionMode) onToggleSelect(v) else onLongSelect(v) },
                     onMore = { onMore(v) })
@@ -840,6 +873,28 @@ private fun lineIcon(name: String, width: Float, draw: androidx.compose.ui.graph
             strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round
         )
         .build()
+
+/** Rename: a slim pencil. */
+private val PencilIcon: ImageVector by lazy {
+    lineIcon("Pencil", 1.8f) {
+        moveTo(4f, 20f); lineTo(5f, 15.5f); lineTo(15.8f, 4.7f)
+        quadTo(17f, 3.5f, 18.2f, 4.7f); lineTo(19.3f, 5.8f); quadTo(20.5f, 7f, 19.3f, 8.2f)
+        lineTo(8.5f, 19f); close()
+        moveTo(14f, 6.5f); lineTo(17.5f, 10f)
+    }
+}
+
+/** Delete: a rounded trash can. */
+private val TrashIcon: ImageVector by lazy {
+    lineIcon("Trash", 1.8f) {
+        moveTo(4f, 6.5f); horizontalLineTo(20f)
+        moveTo(9f, 6.5f); verticalLineTo(5f); quadTo(9f, 3.5f, 10.5f, 3.5f); horizontalLineTo(13.5f)
+        quadTo(15f, 3.5f, 15f, 5f); verticalLineTo(6.5f)
+        moveTo(6f, 6.5f); lineTo(6.8f, 18.5f); quadTo(7f, 20.5f, 9f, 20.5f); horizontalLineTo(15f)
+        quadTo(17f, 20.5f, 17.2f, 18.5f); lineTo(18f, 6.5f)
+        moveTo(10f, 10.5f); verticalLineTo(16.5f); moveTo(14f, 10.5f); verticalLineTo(16.5f)
+    }
+}
 
 /** Sort button: one arrow down, one arrow up. */
 private val SortArrows: ImageVector by lazy {
@@ -1111,6 +1166,7 @@ private fun VideoRow(
     modifier: Modifier,
     selectionMode: Boolean,
     selected: Boolean,
+    lastWatched: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onMore: () -> Unit
@@ -1144,7 +1200,8 @@ private fun VideoRow(
                         onLongClick()
                     }
                 ),
-            RoundedCornerShape(22.dp)
+            RoundedCornerShape(22.dp),
+            border = if (lastWatched) AccentBorder else GlassBorder
         ) {
             Column {
                 Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

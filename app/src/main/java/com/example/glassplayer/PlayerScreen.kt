@@ -472,9 +472,14 @@ fun PlayerScreen(
         }
     }
 
-    fun seekBy(ms: Long) {
+    /** Returns false, and does nothing, when the video is already at that end. */
+    fun seekBy(ms: Long): Boolean {
         val max = if (player.duration > 0) player.duration else Long.MAX_VALUE
-        player.seekTo((player.currentPosition + ms).coerceIn(0L, max))
+        val now = player.currentPosition
+        if (ms < 0 && now <= 500L) return false
+        if (ms > 0 && now >= max - 500L) return false
+        player.seekTo((now + ms).coerceIn(0L, max))
+        return true
     }
 
     fun saveProgress() {
@@ -666,7 +671,7 @@ fun PlayerScreen(
     DisposableEffect(lifecycle) {
         val o = LifecycleEventObserver { _, e ->
             if (e == Lifecycle.Event.ON_START) cancelLastVideoNotification(context)
-            if (e == Lifecycle.Event.ON_STOP) { player.pause(); notifyLast() }
+            if (e == Lifecycle.Event.ON_STOP) { player.pause(); saveProgress(); notifyLast() }
         }
         lifecycle.addObserver(o)
         onDispose { lifecycle.removeObserver(o) }
@@ -772,9 +777,10 @@ fun PlayerScreen(
                         .pointerInput(locked) {
                             // adds up repeated taps on the same side while the bubble is still on screen: 10, 20, 30 …
                             fun skip(forward: Boolean) {
+                                // at the very start or end nothing moves, so the number stays as it is
+                                if (!seekBy(if (forward) 10_000 else -10_000)) return
                                 val icon = if (forward) Icons.Rounded.Forward10 else Icons.Rounded.Replay10
                                 seekSum[0] = if (hud?.icon == icon) seekSum[0] + 10 else 10L
-                                seekBy(if (forward) 10_000 else -10_000)
                                 hud = Hud(
                                     icon, "${if (forward) "+" else "-"}${seekSum[0]}s",
                                     if (forward) Alignment.CenterEnd else Alignment.CenterStart
@@ -846,8 +852,8 @@ fun PlayerScreen(
             }
 
             // ---- subtitles: coloured text with a black border, no background ----
-            // Tap the subtitle once to edit it: drag with one finger to move it anywhere on the
-            // screen, pinch with two fingers to resize it. Tap it again (or tap elsewhere) to finish.
+            // Double-tap the subtitle to edit it: drag with one finger to move it anywhere on the
+            // screen, pinch with two fingers to resize it. Tap it once (or tap elsewhere) to finish.
             val bothCues = (listOf(cueText) + if (subsEnabled) extraSubs.sorted().map { extraCues[it].orEmpty() } else emptyList())
                 .filter { it.isNotEmpty() }.joinToString("\n")
             val subShown = if (bothCues.isNotEmpty()) bothCues
@@ -871,12 +877,14 @@ fun PlayerScreen(
                                 // the touch area includes the padding, so a small subtitle is still easy to hit
                                 .then(
                                     if (locked) Modifier else Modifier.pointerInput(wPx, hPx) {
+                                        var lastTapAt = 0L   // first tap of a possible double-tap
                                         awaitEachGesture {
                                             val down = awaitFirstDown(requireUnconsumed = false)
                                             down.consume()
                                             val slop = viewConfiguration.touchSlop
                                             var moved = false
                                             var multi = false
+                                            var upAt = down.uptimeMillis
                                             // rawX/rawB follow the finger; subCx/subBottom may be held at the middle
                                             var rawX = subCx
                                             var rawB = subBottom
@@ -884,6 +892,7 @@ fun PlayerScreen(
                                             var snappedY = kotlin.math.abs(subBottom - (1f - size.height / hPx) / 2f) * hPx < 1f
                                             do {
                                                 val event = awaitPointerEvent()
+                                                event.changes.firstOrNull()?.let { upAt = it.uptimeMillis }
                                                 if (event.changes.count { it.pressed } > 1) multi = true
                                                 val first = event.changes.firstOrNull()
                                                 if (first != null && (first.position - down.position).getDistance() > slop) moved = true
@@ -910,14 +919,20 @@ fun PlayerScreen(
                                                     event.changes.forEach { if (it.positionChanged()) it.consume() }
                                                 }
                                             } while (event.changes.any { it.pressed })
-                                            if (!moved && !multi) {
-                                                editingSub = !editingSub
-                                                if (editingSub) controlsVisible = false
-                                                if (editingSub) hud = Hud(
+                                            if (moved || multi) {
+                                                lastTapAt = 0L
+                                            } else if (editingSub) {
+                                                editingSub = false
+                                                lastTapAt = 0L
+                                            } else if (lastTapAt != 0L && down.uptimeMillis - lastTapAt <= viewConfiguration.doubleTapTimeoutMillis) {
+                                                lastTapAt = 0L
+                                                editingSub = true
+                                                controlsVisible = false
+                                                hud = Hud(
                                                     Icons.Rounded.OpenWith,
                                                     "Drag to move · Pinch to resize", Alignment.TopCenter, ms = 2200
                                                 )
-                                            }
+                                            } else lastTapAt = upAt
                                         }
                                     }
                                 )
@@ -1018,8 +1033,11 @@ fun PlayerScreen(
                     GlassButton(
                         Icons.Rounded.SkipPrevious,
                         {
+                            // past the first 3 seconds: back to the start; before that: the previous video
+                            val restarts = player.currentPosition > player.maxSeekToPreviousPosition
                             player.seekToPrevious()
-                            if (hasPrev) hud = Hud(Icons.Rounded.SkipPrevious, "Previous", Alignment.TopCenter)
+                            player.play()
+                            if (hasPrev && !restarts) hud = Hud(Icons.Rounded.SkipPrevious, "Previous", Alignment.TopCenter)
                         },
                         modifier = Modifier.alpha(if (hasPrev) 1f else 0.4f), size = 52.dp, iconSize = 30.dp
                     )
@@ -1035,7 +1053,8 @@ fun PlayerScreen(
                         Icons.Rounded.SkipNext,
                         {
                             if (hasNext) {
-                                player.seekToNext()
+                                player.seekToNextMediaItem()
+                                player.play()
                                 hud = Hud(Icons.Rounded.SkipNext, "Next", Alignment.TopCenter)
                             }
                         },
