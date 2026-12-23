@@ -323,7 +323,9 @@ fun PlayerScreen(
     startIndex: Int,
     inPip: Boolean,
     onBack: () -> Unit,
-    onEnterPip: () -> Unit
+    onEnterPip: () -> Unit,
+    startPaused: Boolean = false,      // true when the screen is brought back after the app was closed
+    onIndex: (Int) -> Unit = {}        // tells the activity which video is open
 ) {
     val context = LocalContext.current
     val activity = context as ComponentActivity
@@ -370,7 +372,7 @@ fun PlayerScreen(
                     },
                     first, if (saved > 0) saved else C.TIME_UNSET
                 )
-                p.playWhenReady = true
+                p.playWhenReady = !startPaused
                 p.prepare()
             }
     }
@@ -524,6 +526,7 @@ fun PlayerScreen(
     val extraCues = remember { mutableStateMapOf<Int, String>() }
     // raised after a delete, so the extra subtitle players are rebuilt with the new track list
     var subsVersion by remember { mutableIntStateOf(0) }
+    LaunchedEffect(currentIndex) { onIndex(currentIndex) }
     LaunchedEffect(currentIndex) {
         extraSubs = emptySet()
         // show the subtitle that was loaded for this video earlier
@@ -1323,6 +1326,7 @@ fun PlayerScreen(
                                             "${i + 1}. ${cleanTitle(it.name)}", i == currentIndex,
                                             {
                                                 if (i != currentIndex) player.seekToDefaultPosition(i)
+                                                player.play()
                                                 menu = null
                                             }
                                         )

@@ -27,6 +27,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
 
@@ -35,8 +37,38 @@ class MainActivity : ComponentActivity() {
     // counts notification taps, so each one starts a fresh player even for the same list and index
     private var openCount by mutableIntStateOf(0)
     private var inPip by mutableStateOf(false)
+    // the player was rebuilt from what was saved: it waits paused instead of starting by itself
+    private var restored by mutableStateOf(false)
+
+    /** Remembers the open player, so closing the app in the background does not lose the screen. */
+    private fun saveOpenPlayer(items: List<PlayItem>, index: Int) {
+        val arr = JSONArray()
+        items.forEach { arr.put(JSONObject().put("u", it.uri.toString()).put("n", it.name)) }
+        getSharedPreferences("open_player", MODE_PRIVATE).edit()
+            .putString("queue", arr.toString()).putInt("index", index).apply()
+    }
+
+    private fun clearOpenPlayer() = getSharedPreferences("open_player", MODE_PRIVATE).edit().clear().apply()
+
+    private fun restoreOpenPlayer() {
+        val prefs = getSharedPreferences("open_player", MODE_PRIVATE)
+        runCatching {
+            val arr = JSONArray(prefs.getString("queue", null) ?: return)
+            val list = List(arr.length()) {
+                PlayItem(Uri.parse(arr.getJSONObject(it).getString("u")), arr.getJSONObject(it).getString("n"))
+            }
+            val index = prefs.getInt("index", 0).coerceIn(0, list.lastIndex)
+            val uri = list[index].uri
+            // a deleted file, or one another app only lent us for a while, can't be opened again
+            if (uri.scheme == "content" || uri.scheme == "file") contentResolver.openAssetFileDescriptor(uri, "r")!!.close()
+            startIndex = index
+            queue = list
+            restored = true
+        }
+    }
 
     private fun playSingle(uri: Uri) {
+        restored = false
         queue = listOf(PlayItem(uri, displayName(uri)))
         startIndex = 0
     }
@@ -53,6 +85,7 @@ class MainActivity : ComponentActivity() {
                 if (resume.getLong(key, 0L) > 3000L) resume.edit().putLong(key, 0L).apply()
                 else index = (index - 1).coerceAtLeast(0)
             }
+            restored = false
             startIndex = index
             queue = list
             openCount++
@@ -81,7 +114,11 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33 && savedInstanceState == null) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
-        intent?.let { handleIntent(it) }
+        // when Android rebuilds the app (or it is reopened from recents) the intent is an old one
+        val oldIntent = savedInstanceState != null ||
+            (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!oldIntent) intent?.let { handleIntent(it) }
+        if (queue == null) restoreOpenPlayer()
         // Android can bring the app back still holding the player's sideways setting (the process was
         // closed in the meantime): make the library upright before its first frame is drawn
         if (queue == null) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -108,15 +145,17 @@ class MainActivity : ComponentActivity() {
                     label = "screen"
                 ) { q ->
                     if (q == null) {
-                        HomeScreen(videoList, onPlay = { list, index -> queue = list; startIndex = index })
+                        HomeScreen(videoList, onPlay = { list, index -> restored = false; queue = list; startIndex = index })
                     } else {
                         key(q, startIndex, openCount) {
                             PlayerScreen(
                                 items = q,
                                 startIndex = startIndex,
                                 inPip = inPip,
-                                onBack = { queue = null },
-                                onEnterPip = ::enterPip
+                                onBack = { clearOpenPlayer(); queue = null },
+                                onEnterPip = ::enterPip,
+                                startPaused = restored,
+                                onIndex = { saveOpenPlayer(q, it) }
                             )
                         }
                     }
