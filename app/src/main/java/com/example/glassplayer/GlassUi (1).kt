@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.*
@@ -308,14 +307,14 @@ fun GlassOptionRow(
     label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null
 ) {
-    val bg by animateColorAsState(if (selected) Purple.copy(0.35f) else Color.Transparent, glideSpec(240), label = "optBg")
-    val tick by animateFloatAsState(if (selected) 1f else 0f, pressSpec(), label = "optTick")
+    val bg by animateColorAsState(if (selected) Purple else Color.Transparent, glideSpec(240), label = "optBg")
     val src = remember { MutableInteractionSource() }
     Row(
         modifier.fillMaxWidth().padding(vertical = 3.dp)
             .pressScale(src, 0.97f)
             .background(bg, RoundedCornerShape(16.dp))
             .clickable(interactionSource = src, indication = null, onClick = onClick)
+            .heightIn(min = 48.dp)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -326,10 +325,6 @@ fun GlassOptionRow(
             label, color = Color.White, modifier = Modifier.weight(1f),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-        )
-        Icon(
-            Icons.Rounded.Check, null, tint = Purple,
-            modifier = Modifier.graphicsLayer { alpha = tick.coerceIn(0f, 1f); scaleX = tick; scaleY = tick }
         )
     }
 }

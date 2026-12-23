@@ -47,7 +47,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Search
@@ -956,10 +955,8 @@ private fun SortChoice(
     icon: ImageVector? = null,
     height: Dp = 56.dp
 ) {
-    val bg by animateColorAsState(if (selected) Purple.copy(0.20f) else Color.White.copy(0.04f), glideSpec(240), label = "sortBg")
+    val bg by animateColorAsState(if (selected) Purple else Color.White.copy(0.04f), glideSpec(240), label = "sortBg")
     val border by animateColorAsState(if (selected) Purple else Color.White.copy(0.06f), glideSpec(240), label = "sortBorder")
-    val ring by animateColorAsState(if (selected) Purple else Color.White.copy(0.35f), glideSpec(240), label = "sortRing")
-    val dot by animateFloatAsState(if (selected) 1f else 0f, pressSpec(), label = "sortDot")
     val src = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(20.dp)
     Row(
@@ -972,16 +969,9 @@ private fun SortChoice(
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(22.dp).border(2.dp, ring, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier.size(12.dp)
-                    .graphicsLayer { scaleX = dot; scaleY = dot; alpha = dot.coerceIn(0f, 1f) }
-                    .background(Purple, RoundedCornerShape(50))
-            )
-        }
         Text(
             label, color = Color.White, fontSize = 17.sp, maxLines = 1, fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f).padding(start = 16.dp)
+            modifier = Modifier.weight(1f)
         )
         if (icon != null) Icon(icon, null, tint = Color.White.copy(if (selected) 1f else 0.65f), modifier = Modifier.size(28.dp))
     }
@@ -1233,7 +1223,7 @@ private fun VideoRow(
                                     frac <= 0f -> "New"
                                     else -> "${(frac * 100).toInt()}%"
                                 },
-                                color = if (done) Color.White else Color.White.copy(0.75f),
+                                color = Color.White.copy(0.75f),
                                 fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
                             )
                         }
@@ -1253,11 +1243,8 @@ private fun VideoRow(
                         Box(Modifier.size(32.dp).align(Alignment.CenterVertically), contentAlignment = Alignment.Center) {
                             Box(
                                 Modifier.size(24.dp).clip(CircleShape).background(fill)
-                                    .border(2.dp, if (selected) Purple else Color.White.copy(0.6f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (selected) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                            }
+                                    .border(2.dp, if (selected) Purple else Color.White.copy(0.6f), CircleShape)
+                            )
                         }
                     } else {
                         val moreSrc = remember { MutableInteractionSource() }

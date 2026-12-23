@@ -289,10 +289,10 @@ private fun ExtraSubtitle(player: ExoPlayer, item: Int, track: Int, onCue: (Stri
     }
 }
 
-/** Subtitle track button: solid accent colour when it is on. Holding it deletes a loaded file. */
+/** Subtitle track / font button: solid accent colour when it is on. Holding a loaded track deletes it. */
 @kotlin.OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TrackChip(label: String, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun TrackChip(label: String, selected: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
     val bg by animateColorAsState(if (selected) Purple else Color.White.copy(0.10f), glideSpec(240), label = "trackBg")
     val src = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
@@ -304,7 +304,7 @@ private fun TrackChip(label: String, selected: Boolean, onClick: () -> Unit, onL
             .border(1.dp, Color.White.copy(0.18f), RoundedCornerShape(50))
             .combinedClickable(
                 interactionSource = src, indication = null, onClick = onClick,
-                onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() }
+                onLongClick = onLongClick?.let { hold -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); hold() } }
             )
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
@@ -1248,16 +1248,7 @@ fun PlayerScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         subFonts.forEach { name ->
-                                            val chipBg by animateColorAsState(
-                                                if (name == subFontName) Purple.copy(0.7f) else Color.Transparent,
-                                                glideSpec(260), label = "fontChip"
-                                            )
-                                            GlassChip(
-                                                { subFontName = name },
-                                                modifier = Modifier.background(chipBg, RoundedCornerShape(50)),
-                                                icon = if (name == subFontName) Icons.Rounded.Check else null,
-                                                label = name
-                                            )
+                                            TrackChip(name, selected = name == subFontName, onClick = { subFontName = name })
                                         }
                                     }
                                     Text("Size", color = Color.White.copy(0.7f), fontSize = 13.sp)
