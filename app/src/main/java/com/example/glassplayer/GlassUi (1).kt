@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -46,6 +47,22 @@ import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+// ---------- App icon: video playlist ----------
+internal val PlaylistIcon: ImageVector by lazy {
+    ImageVector.Builder("Playlist", 24.dp, 24.dp, 24f, 24f)
+        .addPath(
+            pathData = PathParser().parsePathString(
+                "M6.2,3h11.6a0.75,0.75 0,0 1,0 1.5H6.2a0.75,0.75 0,0 1,0 -1.5z" +
+                    "M4.7,5.5h14.6a0.75,0.75 0,0 1,0 1.5H4.7a0.75,0.75 0,0 1,0 -1.5z" +
+                    "M6,8h12q3.5,0 3.5,3.5v6q0,3.5 -3.5,3.5H6q-3.5,0 -3.5,-3.5v-6Q2.5,8 6,8z" +
+                    "M9.5,12.35v4.3c0,0.65 0.7,1.05 1.3,0.75l3.75,-2.15c0.6,-0.35 0.6,-1.15 0,-1.5l-3.75,-2.15c-0.6,-0.3 -1.3,0.1 -1.3,0.75z"
+            ).toNodes(),
+            pathFillType = PathFillType.EvenOdd,   // the play triangle is cut out of the box
+            fill = SolidColor(Color.White)
+        )
+        .build()
+}
 
 // ---------- Palette ----------
 val Purple = Color(0xFF8255DC)    // the one accent colour (buttons, progress bars, selected tab ...)
@@ -305,16 +322,19 @@ fun GlassSeekBar(
 @Composable
 fun GlassOptionRow(
     label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    framed: Boolean = false   // boxed row, looks like the sort choices
 ) {
-    val bg by animateColorAsState(if (selected) Purple else Color.Transparent, glideSpec(240), label = "optBg")
+    val shape = RoundedCornerShape(if (framed) 20.dp else 16.dp)
+    val bg by animateColorAsState(if (selected) Purple else if (framed) Color.White.copy(0.04f) else Color.Transparent, glideSpec(240), label = "optBg")
     val src = remember { MutableInteractionSource() }
     Row(
-        modifier.fillMaxWidth().padding(vertical = 3.dp)
+        modifier.fillMaxWidth().padding(vertical = if (framed) 5.dp else 3.dp)
             .pressScale(src, 0.97f)
-            .background(bg, RoundedCornerShape(16.dp))
+            .background(bg, shape)
+            .then(if (framed) Modifier.border(1.5.dp, if (selected) Purple else Color.White.copy(0.06f), shape) else Modifier)
             .clickable(interactionSource = src, indication = null, onClick = onClick)
-            .heightIn(min = 48.dp)
+            .heightIn(min = if (framed) 56.dp else 48.dp)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

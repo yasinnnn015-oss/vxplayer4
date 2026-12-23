@@ -82,6 +82,9 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
         intent?.let { handleIntent(it) }
+        // Android can bring the app back still holding the player's sideways setting (the process was
+        // closed in the meantime): make the library upright before its first frame is drawn
+        if (queue == null) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 
         setContent {
             GlassTheme {

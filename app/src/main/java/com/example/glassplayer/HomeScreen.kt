@@ -774,7 +774,7 @@ private fun LibraryPage(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(RoundVideocam, null, tint = Purple, modifier = Modifier.size(40.dp))
+                        Icon(PlaylistIcon, null, tint = Color.White, modifier = Modifier.size(40.dp))
                         Text(
                             "Allow access to show all the videos on your phone.",
                             color = Color.White, fontWeight = FontWeight.Medium
@@ -1054,41 +1054,6 @@ private fun LinkPage(
 
 // ---------------------------------------------------------------- bottom bar + dialog
 
-/** Camera icon with softer corners than the stock Material one. */
-private val RoundVideocam: ImageVector by lazy {
-    val white = androidx.compose.ui.graphics.SolidColor(Color.White)
-    ImageVector.Builder("RoundVideocam", 24.dp, 24.dp, 24f, 24f)
-        .addPath(
-            // body: 3..17.4 x 6..18, corner radius 4
-            pathData = androidx.compose.ui.graphics.vector.PathData {
-                moveTo(7f, 6f)
-                horizontalLineTo(13.4f)
-                arcTo(4f, 4f, 0f, false, true, 17.4f, 10f)
-                verticalLineTo(14f)
-                arcTo(4f, 4f, 0f, false, true, 13.4f, 18f)
-                horizontalLineTo(7f)
-                arcTo(4f, 4f, 0f, false, true, 3f, 14f)
-                verticalLineTo(10f)
-                arcTo(4f, 4f, 0f, false, true, 7f, 6f)
-                close()
-            },
-            fill = white
-        )
-        .addPath(
-            // lens: the round stroke softens its corners
-            pathData = androidx.compose.ui.graphics.vector.PathData {
-                moveTo(18f, 11f)
-                lineTo(20.4f, 8.8f)
-                verticalLineTo(15.2f)
-                lineTo(18f, 13f)
-                close()
-            },
-            fill = white, stroke = white, strokeLineWidth = 2f,
-            strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round
-        )
-        .build()
-}
-
 @Composable
 private fun GlassNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     // one flat layer at 70% opacity (30% see-through)
@@ -1099,7 +1064,7 @@ private fun GlassNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifi
             .border(1.dp, GlassBorder, RoundedCornerShape(50))
     ) {
         Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            NavItem(RoundVideocam, "Videos", selected == 0, { onSelect(0) }, Modifier.weight(1f))
+            NavItem(PlaylistIcon, "Videos", selected == 0, { onSelect(0) }, Modifier.weight(1f))
             NavItem(Icons.Rounded.Link, "Link", selected == 1, { onSelect(1) }, Modifier.weight(1f))
         }
     }
@@ -1223,7 +1188,7 @@ private fun VideoRow(
                                     frac <= 0f -> "New"
                                     else -> "${(frac * 100).toInt()}%"
                                 },
-                                color = Color.White.copy(0.75f),
+                                color = Color.White,
                                 fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
                             )
                         }
@@ -1236,7 +1201,7 @@ private fun VideoRow(
                             cleanTitle(v.name), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                             maxLines = 2, overflow = TextOverflow.Ellipsis
                         )
-                        Text(fmtSize(v.size), color = Color.White.copy(0.6f), fontSize = 11.sp)
+                        Text(fmtSize(v.size), color = Color.White, fontSize = 11.sp)
                     }
                     if (selectionMode) {
                         val fill by animateColorAsState(if (selected) Purple else Color.Transparent, glideSpec(40), label = "checkFill")

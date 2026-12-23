@@ -67,6 +67,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.ClosedCaption as ClosedCaptionOutline
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
@@ -449,6 +450,9 @@ fun PlayerScreen(
         }
     }
 
+    // "on" only while a subtitle track is really selected, so the button never claims on with nothing picked
+    val subsShowing = subsEnabled && tracks.groups.any { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
+
     /** Tap on the subtitle button: subtitles on / off (the track that was on is restored). */
     fun toggleSubs() {
         val groups = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }
@@ -456,7 +460,7 @@ fun PlayerScreen(
             hud = Hud(Icons.Rounded.ClosedCaptionOff, "No subtitles · hold to load a file", Alignment.TopCenter, ms = 1800)
             return
         }
-        if (subsEnabled) {
+        if (subsShowing) {
             lastSub = groups.firstNotNullOfOrNull { g ->
                 (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g to it }
             } ?: lastSub
@@ -1120,11 +1124,11 @@ fun PlayerScreen(
                                 GlassChip({ menu = MenuType.Speed }, icon = Icons.Rounded.Speed)
                                 GlassChip(
                                     { toggleSubs() },
-                                    icon = if (subsEnabled) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionOff,
+                                    icon = if (subsShowing) Icons.Rounded.ClosedCaption else Icons.Outlined.ClosedCaptionOutline,
                                     onLongClick = { menu = MenuType.SubStyle }
                                 )
                                 GlassChip({ menu = MenuType.Audio }, icon = Icons.Rounded.Audiotrack)
-                                GlassChip({ menu = MenuType.Queue }, icon = Icons.Rounded.VideoLibrary)
+                                GlassChip({ menu = MenuType.Queue }, icon = PlaylistIcon)
                                 GlassChip({ resizeIndex = (resizeIndex + 1) % resizeModes.size }, icon = Icons.Rounded.AspectRatio)
                             }
                         }
@@ -1222,8 +1226,11 @@ fun PlayerScreen(
                                                                 extraSubs = extraSubs - next
                                                                 player.pick(C.TRACK_TYPE_TEXT, ng, ni)
                                                             }
-                                                            else -> player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                                                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                                                            else -> {
+                                                                lastSub = g to i
+                                                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                                                            }
                                                         }
                                                     },
                                                     onLongClick = { deleteSub(n, main) },
@@ -1317,7 +1324,8 @@ fun PlayerScreen(
                                             {
                                                 if (i != currentIndex) player.seekToDefaultPosition(i)
                                                 menu = null
-                                            }
+                                            },
+                                            framed = true
                                         )
                                     }
                                 }
