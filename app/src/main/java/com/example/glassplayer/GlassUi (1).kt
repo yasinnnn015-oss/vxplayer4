@@ -319,33 +319,53 @@ fun GlassSeekBar(
     }
 }
 
+// One look for everything that can be picked: a pill, solid accent colour when selected.
 @Composable
 fun GlassOptionRow(
     label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-    framed: Boolean = false   // boxed row, looks like the sort choices
+    icon: ImageVector? = null
 ) {
-    val shape = RoundedCornerShape(if (framed) 20.dp else 16.dp)
-    val bg by animateColorAsState(if (selected) Purple else if (framed) Color.White.copy(0.04f) else Color.Transparent, glideSpec(240), label = "optBg")
+    val bg by animateColorAsState(if (selected) Purple else Color.White.copy(0.10f), glideSpec(240), label = "optBg")
+    val src = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .height(40.dp)
+            .pressScale(src, 0.95f)
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, Color.White.copy(0.18f), shape)
+            .clickable(interactionSource = src, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        if (icon != null) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.padding(end = 8.dp).size(20.dp))
+        }
+        Text(
+            label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+// A menu action (Rename, Delete): a plain row, not a choice that can be selected.
+@Composable
+fun GlassActionRow(label: String, icon: ImageVector? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     Row(
-        modifier.fillMaxWidth().padding(vertical = if (framed) 5.dp else 3.dp)
+        Modifier.fillMaxWidth().padding(vertical = 3.dp)
             .pressScale(src, 0.97f)
-            .background(bg, shape)
-            .then(if (framed) Modifier.border(1.5.dp, if (selected) Purple else Color.White.copy(0.06f), shape) else Modifier)
             .clickable(interactionSource = src, indication = null, onClick = onClick)
-            .heightIn(min = if (framed) 56.dp else 48.dp)
+            .heightIn(min = 48.dp)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
             Icon(icon, null, tint = Color.White, modifier = Modifier.padding(end = 12.dp).size(22.dp))
         }
-        Text(
-            label, color = Color.White, modifier = Modifier.weight(1f),
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-        )
+        Text(label, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

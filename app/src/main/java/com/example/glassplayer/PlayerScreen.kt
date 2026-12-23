@@ -1324,8 +1324,7 @@ fun PlayerScreen(
                                             {
                                                 if (i != currentIndex) player.seekToDefaultPosition(i)
                                                 menu = null
-                                            },
-                                            framed = true
+                                            }
                                         )
                                     }
                                 }

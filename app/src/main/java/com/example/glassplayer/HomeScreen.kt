@@ -47,6 +47,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Search
@@ -597,11 +598,11 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Left, modifier = Modifier.fillMaxWidth()
                             )
-                            GlassOptionRow("Rename", false, {
+                            GlassActionRow("Rename", onClick = {
                                 renameText = d.v.name.substringBeforeLast('.', d.v.name)
                                 dlg = Dlg.Rename(d.v)
                             }, icon = PencilIcon)
-                            GlassOptionRow("Delete", false, { dlg = Dlg.Delete(d.v) }, icon = TrashIcon)
+                            GlassActionRow("Delete", onClick = { dlg = Dlg.Delete(d.v) }, icon = TrashIcon)
                         }
                     }
                 }
@@ -855,7 +856,7 @@ private fun SelectionBar(
         GlassChip(onSelectAll, icon = Icons.Rounded.SelectAll, label = if (allSelected) "None" else "All")
         Spacer(Modifier.width(10.dp))
         GlassButton(
-            Icons.Rounded.Delete, { if (count > 0) onDeleteSelected() },
+            TrashIcon, { if (count > 0) onDeleteSelected() },
             modifier = Modifier.alpha(if (count > 0) 1f else 0.4f), tint = Color.White
         )
     }
@@ -926,8 +927,8 @@ private fun SortDialog(visible: Boolean, mode: SortMode, onDismiss: () -> Unit, 
                 RoundedCornerShape(28.dp)
             ) {
                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SortChoice("Name", byName, { if (!byName) onSort(SortMode.NameAsc) }, Modifier.fillMaxWidth(), height = 64.dp)
-                    SortChoice("Date", !byName, { if (byName) onSort(SortMode.TimeDesc) }, Modifier.fillMaxWidth(), height = 64.dp)
+                    SortChoice("Name", byName, { if (!byName) onSort(SortMode.NameAsc) }, Modifier.fillMaxWidth())
+                    SortChoice("Date", !byName, { if (byName) onSort(SortMode.TimeDesc) }, Modifier.fillMaxWidth())
                     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Color.White.copy(0.10f)))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         SortChoice(
@@ -945,36 +946,16 @@ private fun SortDialog(visible: Boolean, mode: SortMode, onDismiss: () -> Unit, 
     }
 }
 
-/** A rounded row with a radio dot, a label and an optional icon on the right. */
+/** A sort choice, in the same pill style as every other option. */
 @Composable
 private fun SortChoice(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    height: Dp = 56.dp
+    icon: ImageVector? = null
 ) {
-    val bg by animateColorAsState(if (selected) Purple else Color.White.copy(0.04f), glideSpec(240), label = "sortBg")
-    val border by animateColorAsState(if (selected) Purple else Color.White.copy(0.06f), glideSpec(240), label = "sortBorder")
-    val src = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(20.dp)
-    Row(
-        modifier.height(height)
-            .pressScale(src, 0.96f)
-            .clip(shape)
-            .background(bg)
-            .border(1.5.dp, border, shape)
-            .clickable(interactionSource = src, indication = null, onClick = onClick)
-            .padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            label, color = Color.White, fontSize = 17.sp, maxLines = 1, fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f)
-        )
-        if (icon != null) Icon(icon, null, tint = Color.White.copy(if (selected) 1f else 0.65f), modifier = Modifier.size(28.dp))
-    }
+    GlassOptionRow(label, selected, onClick, modifier, icon)
 }
 
 // ---------------------------------------------------------------- page 2 : link + pick
@@ -1208,8 +1189,11 @@ private fun VideoRow(
                         Box(Modifier.size(32.dp).align(Alignment.CenterVertically), contentAlignment = Alignment.Center) {
                             Box(
                                 Modifier.size(24.dp).clip(CircleShape).background(fill)
-                                    .border(2.dp, if (selected) Purple else Color.White.copy(0.6f), CircleShape)
-                            )
+                                    .border(2.dp, if (selected) Purple else Color.White.copy(0.6f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            }
                         }
                     } else {
                         val moreSrc = remember { MutableInteractionSource() }
