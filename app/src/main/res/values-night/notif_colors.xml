@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="notif_fg">#FFFFFFFF</color>
-    <color name="notif_fg_soft">#A6FFFFFF</color>
-    <color name="notif_track">#40FFFFFF</color>
-</resources>
