@@ -319,32 +319,32 @@ fun GlassSeekBar(
     }
 }
 
-// One look for everything that can be picked: a pill, solid accent colour when selected.
+// One look for everything that can be picked: a soft box, solid accent colour when selected.
 @Composable
 fun GlassOptionRow(
     label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
     icon: ImageVector? = null
 ) {
-    val bg by animateColorAsState(if (selected) Purple else Color.White.copy(0.10f), glideSpec(240), label = "optBg")
+    val bg by animateColorAsState(if (selected) Purple else Color.White.copy(0.04f), glideSpec(240), label = "optBg")
+    val edge by animateColorAsState(if (selected) Purple else Color.White.copy(0.06f), glideSpec(240), label = "optEdge")
     val src = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(20.dp)
     Row(
         modifier.fillMaxWidth().padding(vertical = 4.dp)
-            .height(40.dp)
-            .pressScale(src, 0.95f)
+            .height(56.dp)
+            .pressScale(src, 0.97f)
             .clip(shape)
             .background(bg)
-            .border(1.dp, Color.White.copy(0.18f), shape)
+            .border(1.5.dp, edge, shape)
             .clickable(interactionSource = src, indication = null, onClick = onClick)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.padding(end = 8.dp).size(20.dp))
+            Icon(icon, null, tint = Color.White, modifier = Modifier.padding(end = 12.dp).size(22.dp))
         }
         Text(
-            label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis
         )
     }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:gravity="center_vertical" android:layoutDirection="ltr" android:orientation="horizontal">
+    <ImageView android:id="@+id/notif_art" android:layout_width="56dp" android:layout_height="40dp"
+        android:scaleType="centerCrop" android:contentDescription="artwork" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:layout_marginLeft="8dp" android:orientation="vertical">
+        <TextView android:id="@+id/notif_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:ellipsize="end" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+        <ProgressBar android:id="@+id/notif_bar" style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="6dp"
+            android:max="1000" android:progressDrawable="@drawable/notif_progress" />
+    </LinearLayout>
+    <ImageView android:id="@+id/notif_previous" android:layout_width="34dp" android:layout_height="34dp"
+                android:padding="8dp" android:src="@drawable/ic_notif_previous" android:tint="#FFFFFF" android:contentDescription="previous" />
+    <ImageView android:id="@+id/notif_play" android:layout_width="34dp" android:layout_height="34dp"
+                android:padding="8dp" android:src="@drawable/ic_notif_play" android:tint="#FFFFFF" android:contentDescription="play" />
+    <ImageView android:id="@+id/notif_next" android:layout_width="34dp" android:layout_height="34dp"
+                android:padding="8dp" android:src="@drawable/ic_notif_next" android:tint="#FFFFFF" android:contentDescription="next" />
+</LinearLayout>

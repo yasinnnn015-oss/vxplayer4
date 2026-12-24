@@ -9,11 +9,21 @@ import android.graphics.Typeface
 import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.view.View
 import kotlin.math.ceil
 
 private const val BLACK = 0xFF000000.toInt()
+
+private val RTL_LETTER = Regex("[\\u0590-\\u08FF\\uFB1D-\\uFEFC]")
+// a number with its sign, percent and inner separators: -5, 50%, 12:30, 3.5
+private val NUMBER = Regex("(?<![A-Za-z\\p{Nd}])[+\\-−]?\\p{Nd}+(?:[.,:/٫٬]\\p{Nd}+)*[%٪]?(?![A-Za-z])")
+
+/** In a Persian line, keeps each number and its signs in one left-to-right piece. */
+private fun keepNumbers(text: String) = text.split('\n').joinToString("\n") { line ->
+    if (RTL_LETTER.containsMatchIn(line)) NUMBER.replace(line) { "\u202A" + it.value + "\u202C" } else line
+}
 
 /**
  * Subtitle text with a black border, drawn the same way for every colour.
@@ -42,7 +52,7 @@ class OutlinedSubtitleView(context: Context) : View(context) {
 
     fun set(text: CharSequence, sizePx: Float, typeface: Typeface, color: Int, borderPx: Float) {
         // Drop incoming character styling so cue/theme spans cannot recolour the outline.
-        this.text = text.toString()
+        this.text = keepNumbers(text.toString())
         this.borderPx = borderPx
         for (p in listOf(strokePaint, fillPaint)) {
             p.textSize = sizePx
@@ -65,6 +75,8 @@ class OutlinedSubtitleView(context: Context) : View(context) {
     private fun build(paint: TextPaint, width: Int) =
         StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            // a line with any Persian / Arabic letter reads right to left, even if it starts in English
+            .setTextDirection(TextDirectionHeuristics.ANYRTL_LTR)
             .setLineSpacing(0f, 1.2f)
             .build()
 

@@ -294,15 +294,15 @@ private fun ExtraSubtitle(player: ExoPlayer, item: Int, track: Int, onCue: (Stri
 @kotlin.OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrackChip(label: String, selected: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
-    val bg by animateColorAsState(if (selected) Purple else Color.White.copy(0.10f), glideSpec(240), label = "trackBg")
+    val bg by animateColorAsState(if (selected) Purple else Color.White.copy(0.04f), glideSpec(240), label = "trackBg")
     val src = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
     Box(
         Modifier.height(40.dp)
             .pressScale(src, 0.92f)
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(14.dp))
             .background(bg)
-            .border(1.dp, Color.White.copy(0.18f), RoundedCornerShape(50))
+            .border(1.5.dp, if (selected) Purple else Color.White.copy(0.06f), RoundedCornerShape(14.dp))
             .combinedClickable(
                 interactionSource = src, indication = null, onClick = onClick,
                 onLongClick = onLongClick?.let { hold -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); hold() } }
@@ -310,7 +310,7 @@ private fun TrackChip(label: String, selected: Boolean, onClick: () -> Unit, onL
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -681,7 +681,6 @@ fun PlayerScreen(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val o = LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_START) cancelLastVideoNotification(context)
             if (e == Lifecycle.Event.ON_STOP) { player.pause(); saveProgress(); notifyLast() }
         }
         lifecycle.addObserver(o)
@@ -864,6 +863,7 @@ fun PlayerScreen(
             // ---- subtitles: coloured text with a black border, no background ----
             // Double-tap the subtitle to edit it: drag with one finger to move it anywhere on the
             // screen, pinch with two fingers to resize it. Tap it once (or tap elsewhere) to finish.
+            // Outside editing, a single tap shows / hides the player controls.
             val bothCues = (listOf(cueText) + if (subsEnabled) extraSubs.sorted().map { extraCues[it].orEmpty() } else emptyList())
                 .filter { it.isNotEmpty() }.joinToString("\n")
             val subShown = if (bothCues.isNotEmpty()) bothCues
@@ -888,9 +888,11 @@ fun PlayerScreen(
                                 .then(
                                     if (locked) Modifier else Modifier.pointerInput(wPx, hPx) {
                                         var lastTapAt = 0L   // first tap of a possible double-tap
+                                        var tapJob: kotlinx.coroutines.Job? = null   // the single tap, waiting to be sure
                                         awaitEachGesture {
                                             val down = awaitFirstDown(requireUnconsumed = false)
                                             down.consume()
+                                            tapJob?.cancel()   // a second touch: this is not a single tap
                                             val slop = viewConfiguration.touchSlop
                                             var moved = false
                                             var multi = false
@@ -942,7 +944,15 @@ fun PlayerScreen(
                                                     Icons.Rounded.OpenWith,
                                                     "Drag to move · Pinch to resize", Alignment.TopCenter, ms = 2200
                                                 )
-                                            } else lastTapAt = upAt
+                                            } else {
+                                                lastTapAt = upAt
+                                                // one tap shows / hides the controls, once no second tap followed
+                                                val wait = viewConfiguration.doubleTapTimeoutMillis
+                                                tapJob = scope.launch {
+                                                    delay(wait)
+                                                    controlsVisible = !controlsVisible
+                                                }
+                                            }
                                         }
                                     }
                                 )

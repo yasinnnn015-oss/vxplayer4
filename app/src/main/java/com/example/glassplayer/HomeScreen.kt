@@ -48,6 +48,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Search
@@ -495,7 +496,7 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
     BackHandler(enabled = showSort) { showSort = false }
 
     Box(Modifier.fillMaxSize().background(HomeBg)) {
-        val blurR by animateDpAsState(if (dlg != null || showSort) 22.dp else 0.dp, glideSpec(300), label = "homeBlur")
+        val blurR by animateDpAsState(if (dlg != null) 22.dp else 0.dp, glideSpec(300), label = "homeBlur")
         Box(Modifier.fillMaxSize().then(if (blurR > 0.dp) Modifier.blur(blurR) else Modifier)) {
             HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
                 Box(Modifier.fillMaxSize().graphicsLayer {
@@ -567,13 +568,6 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
             )
         }
 
-        SortDialog(
-            visible = showSort, mode = sortMode, onDismiss = { showSort = false },
-            onSort = { m ->
-                sortMode = m
-                settings.edit().putString("sort_by", m.name).apply()
-            }
-        )
 
         GlassDialog(visible = dlg != null, onDismiss = { dlg = null }) {
             // popup -> popup (e.g. Menu -> Rename / Delete): the content glides over to the next one,
@@ -767,6 +761,18 @@ private fun LibraryPage(
             }
         }
 
+        item(key = "animated_sort_panel") {
+            AnimatedVisibility(
+                visible = showSort && !selectionMode,
+                enter = fadeIn(enterSpec(240)) + expandVertically(enterSpec(340)) +
+                    slideInVertically(enterSpec(340)) { -it / 3 },
+                exit = fadeOut(exitSpec(140)) + shrinkVertically(exitSpec(220)) +
+                    slideOutVertically(exitSpec(200)) { -it / 3 }
+            ) {
+                SortPanel(sortMode, onSort)
+            }
+        }
+
         if (!granted) {
             item {
                 Glass(Modifier.fillMaxWidth(), RoundedCornerShape(24.dp)) {
@@ -913,40 +919,28 @@ private val SortLetters: ImageVector by lazy {
     }
 }
 
+/** Name / Date and the direction, shown in the list itself under the top bar. */
 @Composable
-private fun SortDialog(visible: Boolean, mode: SortMode, onDismiss: () -> Unit, onSort: (SortMode) -> Unit) {
+private fun SortPanel(mode: SortMode, onSort: (SortMode) -> Unit) {
     val byName = mode == SortMode.NameAsc || mode == SortMode.NameDesc
     val first = mode == SortMode.NameAsc || mode == SortMode.TimeDesc   // A → Z / Newest
-    Box(Modifier.fillMaxSize()) {
-        Scrim(visible, onDismiss, 0.55f)
-        PopIn(visible, Modifier.align(Alignment.Center)) {
-            // the same panel as the delete popup
-            PopupPanel(
-                Modifier.padding(24.dp).widthIn(max = 420.dp).fillMaxWidth()
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
-                RoundedCornerShape(28.dp)
-            ) {
-                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SortChoice("Name", byName, { if (!byName) onSort(SortMode.NameAsc) }, Modifier.fillMaxWidth())
-                    SortChoice("Date", !byName, { if (byName) onSort(SortMode.TimeDesc) }, Modifier.fillMaxWidth())
-                    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Color.White.copy(0.10f)))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SortChoice(
-                            if (byName) "A → Z" else "Newest", first,
-                            { onSort(if (byName) SortMode.NameAsc else SortMode.TimeDesc) }, Modifier.weight(1f)
-                        )
-                        SortChoice(
-                            if (byName) "Z → A" else "Oldest", !first,
-                            { onSort(if (byName) SortMode.NameDesc else SortMode.TimeAsc) }, Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        SortChoice("Name", byName, { if (!byName) onSort(SortMode.NameAsc) }, Modifier.fillMaxWidth(), Icons.Rounded.SortByAlpha)
+        SortChoice("Date", !byName, { if (byName) onSort(SortMode.TimeDesc) }, Modifier.fillMaxWidth(), Icons.Rounded.CalendarMonth)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SortChoice(
+                if (byName) "A → Z" else "Newest", first,
+                { onSort(if (byName) SortMode.NameAsc else SortMode.TimeDesc) }, Modifier.weight(1f)
+            )
+            SortChoice(
+                if (byName) "Z → A" else "Oldest", !first,
+                { onSort(if (byName) SortMode.NameDesc else SortMode.TimeAsc) }, Modifier.weight(1f)
+            )
         }
     }
 }
 
-/** A sort choice, in the same pill style as every other option. */
+/** A sort choice, in the same style as every other option. */
 @Composable
 private fun SortChoice(
     label: String,
