@@ -8,6 +8,8 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -69,6 +71,13 @@ fun barEnter(fromTop: Boolean): EnterTransition =
 
 fun barExit(toTop: Boolean): ExitTransition =
     fadeOut(exitSpec(170)) + slideOutVertically(exitSpec(220)) { if (toTop) -it / 2 else it / 2 }
+
+/** Unfolds from above: the search field, the sort panel and the selection bar all use it. */
+fun dropEnter(): EnterTransition =
+    fadeIn(enterSpec(240)) + expandVertically(enterSpec(340)) + slideInVertically(enterSpec(340)) { -it / 3 }
+
+fun dropExit(): ExitTransition =
+    fadeOut(exitSpec(140)) + shrinkVertically(exitSpec(220)) + slideOutVertically(exitSpec(200)) { -it / 3 }
 
 /** Squeezes the element a little while a finger is down on it. */
 fun Modifier.pressScale(source: InteractionSource, pressed: Float = 0.92f): Modifier = composed {

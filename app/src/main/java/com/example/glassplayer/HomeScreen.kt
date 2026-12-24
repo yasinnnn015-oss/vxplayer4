@@ -694,17 +694,7 @@ private fun LibraryPage(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 130.dp)
     ) {
         item(key = "library_header") {
-            // the top bar glides between the normal header and the selection bar
-            AnimatedContent(
-                targetState = selectionMode,
-                transitionSpec = {
-                    (fadeIn(enterSpec(260)) + slideInVertically(enterSpec(340)) { -it / 2 }) togetherWith
-                        (fadeOut(exitSpec(160)) + slideOutVertically(exitSpec(200)) { -it / 2 }) using
-                        SizeTransform(clip = false) { _, _ -> glideSpec(300) }
-                },
-                label = "libraryHeader"
-            ) { selecting ->
-            if (selecting) {
+            if (selectionMode) {
                 SelectionBar(list, selectedIds, onExitSelect, onSelectAll, onDeleteSelected, Modifier.padding(bottom = 12.dp))
             } else {
                 Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -720,16 +710,13 @@ private fun LibraryPage(
                     GlassButton(SortArrows, onToggleSort)
                 }
             }
-            }
         }
 
         item(key = "animated_search_field") {
             AnimatedVisibility(
                 visible = showSearch,
-                enter = fadeIn(enterSpec(240)) + expandVertically(enterSpec(340)) +
-                    slideInVertically(enterSpec(340)) { -it / 3 },
-                exit = fadeOut(exitSpec(140)) + shrinkVertically(exitSpec(220)) +
-                    slideOutVertically(exitSpec(200)) { -it / 3 }
+                enter = dropEnter(),
+                exit = dropExit()
             ) {
                 val focus = remember { FocusRequester() }
                 LaunchedEffect(showSearch) {
@@ -763,10 +750,8 @@ private fun LibraryPage(
         item(key = "animated_sort_panel") {
             AnimatedVisibility(
                 visible = showSort && !selectionMode,
-                enter = fadeIn(enterSpec(240)) + expandVertically(enterSpec(340)) +
-                    slideInVertically(enterSpec(340)) { -it / 3 },
-                exit = fadeOut(exitSpec(140)) + shrinkVertically(exitSpec(220)) +
-                    slideOutVertically(exitSpec(200)) { -it / 3 }
+                enter = dropEnter(),
+                exit = dropExit()
             ) {
                 SortPanel(sortMode, onSort)
             }
@@ -858,7 +843,7 @@ private fun SelectionBar(
             )
             Text("of ${list?.size ?: 0} videos", color = Color.White.copy(0.7f), fontSize = 13.sp, maxLines = 1)
         }
-        GlassChip(onSelectAll, icon = Icons.Rounded.SelectAll, label = if (allSelected) "None" else "All")
+        GlassChip(onSelectAll, icon = SelectAllMark, label = if (allSelected) "None" else "All")
         Spacer(Modifier.width(10.dp))
         GlassButton(
             TrashIcon, { if (count > 0) onDeleteSelected() },
@@ -878,6 +863,16 @@ private fun lineIcon(name: String, width: Float, draw: androidx.compose.ui.graph
             strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round
         )
         .build()
+
+/** Select all: a tick inside a rounded square. */
+private val SelectAllMark: ImageVector by lazy {
+    lineIcon("SelectAllMark", 2f) {
+        moveTo(8f, 4f); horizontalLineTo(16f); quadTo(20f, 4f, 20f, 8f); verticalLineTo(16f)
+        quadTo(20f, 20f, 16f, 20f); horizontalLineTo(8f); quadTo(4f, 20f, 4f, 16f); verticalLineTo(8f)
+        quadTo(4f, 4f, 8f, 4f); close()
+        moveTo(8f, 12.5f); lineTo(11f, 15.5f); lineTo(16f, 9f)
+    }
+}
 
 /** Rename: a slim pencil. */
 private val PencilIcon: ImageVector by lazy {
@@ -1165,7 +1160,7 @@ private fun VideoRow(
                                     frac <= 0f -> "New"
                                     else -> "${(frac * 100).toInt()}%"
                                 },
-                                color = Color.White,
+                                color = Color(0xFF9CA3AF),
                                 fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
                             )
                         }
@@ -1178,13 +1173,12 @@ private fun VideoRow(
                             cleanTitle(v.name), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                             maxLines = 2, overflow = TextOverflow.Ellipsis
                         )
-                        Text(fmtSize(v.size), color = Color.White, fontSize = 11.sp)
+                        Text(fmtSize(v.size), color = Color(0xFF9CA3AF), fontSize = 11.sp)
                     }
                     if (selectionMode) {
-                        val fill by animateColorAsState(if (selected) Purple else Color.Transparent, glideSpec(40), label = "checkFill")
                         Box(Modifier.size(32.dp).align(Alignment.CenterVertically), contentAlignment = Alignment.Center) {
                             Box(
-                                Modifier.size(24.dp).clip(CircleShape).background(fill)
+                                Modifier.size(24.dp).clip(CircleShape).background(if (selected) Purple else Color.Transparent)
                                     .border(2.dp, if (selected) Purple else Color.White.copy(0.6f), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {

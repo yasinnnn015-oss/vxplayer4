@@ -508,11 +508,6 @@ fun PlayerScreen(
         onBack()
     }
 
-    fun notifyLast() {
-        val dur = player.duration.takeIf { it > 0 } ?: 0L
-        showLastVideoNotification(context, items, player.currentMediaItemIndex, player.currentPosition, dur)
-    }
-
     // remembered so the home list can mark it
     LaunchedEffect(currentIndex) {
         items.getOrNull(currentIndex)?.let { settings.edit().putString("last_video", it.uri.toString()).apply() }
@@ -671,7 +666,6 @@ fun PlayerScreen(
         player.addListener(l)
         onDispose {
             saveProgress()
-            notifyLast()
             player.removeListener(l)
             player.release()
         }
@@ -680,7 +674,7 @@ fun PlayerScreen(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val o = LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_STOP) { player.pause(); saveProgress(); notifyLast() }
+            if (e == Lifecycle.Event.ON_STOP) { player.pause(); saveProgress() }
         }
         lifecycle.addObserver(o)
         onDispose { lifecycle.removeObserver(o) }
