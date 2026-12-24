@@ -64,6 +64,66 @@ internal val PlaylistIcon: ImageVector by lazy {
         .build()
 }
 
+// ---------- Player icons: rectangles as round as the playlist icon ----------
+private fun roundIcon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply(block).build()
+
+private fun ImageVector.Builder.solid(d: String) = addPath(
+    PathParser().parsePathString(d).toNodes(), pathFillType = PathFillType.EvenOdd, fill = SolidColor(Color.White)
+)
+
+private fun ImageVector.Builder.line(d: String, width: Float) = addPath(
+    PathParser().parsePathString(d).toNodes(), stroke = SolidColor(Color.White), strokeLineWidth = width,
+    strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round
+)
+
+internal val RoundPipIcon: ImageVector by lazy {
+    roundIcon("RoundPipIcon") {
+        solid("M6,4h12q3.5,0 3.5,3.5v9q0,3.5 -3.5,3.5h-12q-3.5,0 -3.5,-3.5v-9q0,-3.5 3.5,-3.5zM6.3,6h11.4q1.8,0 1.8,1.8v8.4q0,1.8 -1.8,1.8h-11.4q-1.8,0 -1.8,-1.8v-8.4q0,-1.8 1.8,-1.8zM13,11.5h3.5q1.5,0 1.5,1.5v2q0,1.5 -1.5,1.5h-3.5q-1.5,0 -1.5,-1.5v-2q0,-1.5 1.5,-1.5z")
+    }
+}
+
+internal val RoundCcIcon: ImageVector by lazy {
+    roundIcon("RoundCcIcon") {
+        solid("M6,4h12q3.5,0 3.5,3.5v9q0,3.5 -3.5,3.5h-12q-3.5,0 -3.5,-3.5v-9q0,-3.5 3.5,-3.5zM11,11H9.5v-0.5h-2v3h2V13H11v1c0,0.55 -0.45,1 -1,1H7c-0.55,0 -1,-0.45 -1,-1v-4c0,-0.55 0.45,-1 1,-1h3c0.55,0 1,0.45 1,1zM18,11h-1.5v-0.5h-2v3h2V13H18v1c0,0.55 -0.45,1 -1,1h-3c-0.55,0 -1,-0.45 -1,-1v-4c0,-0.55 0.45,-1 1,-1h3c0.55,0 1,0.45 1,1z")
+    }
+}
+
+internal val RoundCcOffIcon: ImageVector by lazy {
+    roundIcon("RoundCcOffIcon") {
+        solid("M6,4h12q3.5,0 3.5,3.5v9q0,3.5 -3.5,3.5h-12q-3.5,0 -3.5,-3.5v-9q0,-3.5 3.5,-3.5zM6.3,6h11.4q1.8,0 1.8,1.8v8.4q0,1.8 -1.8,1.8h-11.4q-1.8,0 -1.8,-1.8v-8.4q0,-1.8 1.8,-1.8zM11,11H9.5v-0.5h-2v3h2V13H11v1c0,0.55 -0.45,1 -1,1H7c-0.55,0 -1,-0.45 -1,-1v-4c0,-0.55 0.45,-1 1,-1h3c0.55,0 1,0.45 1,1zM18,11h-1.5v-0.5h-2v3h2V13H18v1c0,0.55 -0.45,1 -1,1h-3c-0.55,0 -1,-0.45 -1,-1v-4c0,-0.55 0.45,-1 1,-1h3c0.55,0 1,0.45 1,1z")
+    }
+}
+
+internal val RoundAspectIcon: ImageVector by lazy {
+    roundIcon("RoundAspectIcon") {
+        solid("M6,4h12q3.5,0 3.5,3.5v9q0,3.5 -3.5,3.5h-12q-3.5,0 -3.5,-3.5v-9q0,-3.5 3.5,-3.5zM6.3,6h11.4q1.8,0 1.8,1.8v8.4q0,1.8 -1.8,1.8h-11.4q-1.8,0 -1.8,-1.8v-8.4q0,-1.8 1.8,-1.8zM6.5,8.5h4v1.6H8.1v2.4H6.5zM17.5,15.5h-4v-1.6h2.4v-2.4h1.6z")
+    }
+}
+
+internal val RoundRotateIcon: ImageVector by lazy {
+    roundIcon("RoundRotateIcon") {
+        addGroup(rotate = -45f, pivotX = 12f, pivotY = 12f)
+        line("M10.6,5h2.8q2.6,0 2.6,2.6v8.8q0,2.6 -2.6,2.6h-2.8q-2.6,0 -2.6,-2.6v-8.8q0,-2.6 2.6,-2.6z", 1.9f)
+        clearGroup()
+        line("M15,2.4C18.6,3.4 20.7,5.6 21.6,9M9,21.6C5.4,20.6 3.3,18.4 2.4,15", 1.8f)
+    }
+}
+
+internal val RoundLockIcon: ImageVector by lazy {
+    roundIcon("RoundLockIcon") {
+        solid("M8,9.5h8q3.5,0 3.5,3.5v5q0,3.5 -3.5,3.5h-8q-3.5,0 -3.5,-3.5v-5q0,-3.5 3.5,-3.5zM12,13.6a1.9,1.9 0,1 0,0.01 0z")
+        line("M8,10V7.2a4,4 0,0 1,8 0V10", 2f)
+    }
+}
+
+internal val RoundLockOpenIcon: ImageVector by lazy {
+    roundIcon("RoundLockOpenIcon") {
+        solid("M8,9.5h8q3.5,0 3.5,3.5v5q0,3.5 -3.5,3.5h-8q-3.5,0 -3.5,-3.5v-5q0,-3.5 3.5,-3.5zM12,13.6a1.9,1.9 0,1 0,0.01 0z")
+        line("M8,10V6.2a4,4 0,0 1,7.8 -1.2", 2f)
+    }
+}
+
 // ---------- Palette ----------
 val Purple = Color(0xFF8255DC)    // the one accent colour (buttons, progress bars, selected tab ...)
 val PanelBg = Color(0xFF0F1B27)   // background of the home / link pages and of every popup

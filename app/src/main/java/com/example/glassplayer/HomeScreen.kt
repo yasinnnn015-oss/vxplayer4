@@ -48,7 +48,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Search
@@ -924,18 +923,21 @@ private val SortLetters: ImageVector by lazy {
 private fun SortPanel(mode: SortMode, onSort: (SortMode) -> Unit) {
     val byName = mode == SortMode.NameAsc || mode == SortMode.NameDesc
     val first = mode == SortMode.NameAsc || mode == SortMode.TimeDesc   // A → Z / Newest
-    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        SortChoice("Name", byName, { if (!byName) onSort(SortMode.NameAsc) }, Modifier.fillMaxWidth(), Icons.Rounded.SortByAlpha)
-        SortChoice("Date", !byName, { if (byName) onSort(SortMode.TimeDesc) }, Modifier.fillMaxWidth(), Icons.Rounded.CalendarMonth)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SortChoice(
-                if (byName) "A → Z" else "Newest", first,
-                { onSort(if (byName) SortMode.NameAsc else SortMode.TimeDesc) }, Modifier.weight(1f)
-            )
-            SortChoice(
-                if (byName) "Z → A" else "Oldest", !first,
-                { onSort(if (byName) SortMode.NameDesc else SortMode.TimeAsc) }, Modifier.weight(1f)
-            )
+    // the same framed panel as the popups
+    PopupPanel(Modifier.fillMaxWidth().padding(bottom = 12.dp), RoundedCornerShape(28.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            SortChoice("Name", byName, { if (!byName) onSort(SortMode.NameAsc) }, Modifier.fillMaxWidth(), SortLetters)
+            SortChoice("Date", !byName, { if (byName) onSort(SortMode.TimeDesc) }, Modifier.fillMaxWidth(), Icons.Rounded.CalendarMonth)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SortChoice(
+                    if (byName) "A → Z" else "Newest", first,
+                    { onSort(if (byName) SortMode.NameAsc else SortMode.TimeDesc) }, Modifier.weight(1f)
+                )
+                SortChoice(
+                    if (byName) "Z → A" else "Oldest", !first,
+                    { onSort(if (byName) SortMode.NameDesc else SortMode.TimeAsc) }, Modifier.weight(1f)
+                )
+            }
         }
     }
 }

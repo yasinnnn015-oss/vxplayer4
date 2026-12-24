@@ -67,7 +67,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.outlined.ClosedCaption as ClosedCaptionOutline
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
@@ -459,7 +458,7 @@ fun PlayerScreen(
     fun toggleSubs() {
         val groups = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }
         if (groups.isEmpty()) {
-            hud = Hud(Icons.Rounded.ClosedCaptionOff, "No subtitles · hold to load a file", Alignment.TopCenter, ms = 1800)
+            hud = Hud(RoundCcOffIcon, "No subtitles · hold to load a file", Alignment.TopCenter, ms = 1800)
             return
         }
         if (subsShowing) {
@@ -468,13 +467,13 @@ fun PlayerScreen(
             } ?: lastSub
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-            hud = Hud(Icons.Rounded.ClosedCaptionOff, "Subtitles off", Alignment.TopCenter)
+            hud = Hud(RoundCcOffIcon, "Subtitles off", Alignment.TopCenter)
         } else {
             val (g, i) = lastSub?.takeIf { (old, _) -> groups.any { it.mediaTrackGroup == old.mediaTrackGroup } }
                 ?.let { (old, idx) -> groups.first { it.mediaTrackGroup == old.mediaTrackGroup } to idx }
                 ?: (groups.first() to 0)
             player.pick(C.TRACK_TYPE_TEXT, g, i)
-            hud = Hud(Icons.Rounded.ClosedCaption, "Subtitles on", Alignment.TopCenter)
+            hud = Hud(RoundCcIcon, "Subtitles on", Alignment.TopCenter)
         }
     }
 
@@ -547,7 +546,7 @@ fun PlayerScreen(
                 val item = player.currentMediaItem
                 if (sub == null || item == null) {
                     player.playWhenReady = resumeAfterPick
-                    hud = Hud(Icons.Rounded.ClosedCaption, "Couldn't read subtitle", Alignment.TopCenter)
+                    hud = Hud(RoundCcIcon, "Couldn't read subtitle", Alignment.TopCenter)
                 } else {
                     val pos = player.currentPosition
                     val idx = player.currentMediaItemIndex
@@ -566,7 +565,7 @@ fun PlayerScreen(
                     player.setMediaItems(playlist, idx, pos)
                     player.prepare()
                     player.playWhenReady = resumeAfterPick
-                    hud = Hud(Icons.Rounded.ClosedCaption, "Subtitle loaded", Alignment.TopCenter)
+                    hud = Hud(RoundCcIcon, "Subtitle loaded", Alignment.TopCenter)
                 }
             }
         }
@@ -1027,13 +1026,13 @@ fun PlayerScreen(
                                 modifier = Modifier.align(AbsoluteAlignment.CenterLeft).padding(horizontal = 18.dp)
                             )
                         }
-                        GlassButton(Icons.Rounded.PictureInPictureAlt, onEnterPip)
-                        GlassButton(Icons.Rounded.ScreenRotation, {
+                        GlassButton(RoundPipIcon, onEnterPip)
+                        GlassButton(RoundRotateIcon, {
                             activity.requestedOrientation =
                                 if (isLandscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
                                 else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                         })
-                        GlassButton(Icons.Rounded.Lock, { locked = true; controlsVisible = true })
+                        GlassButton(RoundLockIcon, { locked = true; controlsVisible = true })
                     }
                 }
             }}
@@ -1137,12 +1136,12 @@ fun PlayerScreen(
                                 GlassChip({ menu = MenuType.Speed }, icon = Icons.Rounded.Speed)
                                 GlassChip(
                                     { toggleSubs() },
-                                    icon = if (subsShowing) Icons.Rounded.ClosedCaption else Icons.Outlined.ClosedCaptionOutline,
+                                    icon = if (subsShowing) RoundCcIcon else RoundCcOffIcon,
                                     onLongClick = { menu = MenuType.SubStyle }
                                 )
                                 GlassChip({ menu = MenuType.Audio }, icon = Icons.Rounded.Audiotrack)
                                 GlassChip({ menu = MenuType.Queue }, icon = PlaylistIcon)
-                                GlassChip({ resizeIndex = (resizeIndex + 1) % resizeModes.size }, icon = Icons.Rounded.AspectRatio)
+                                GlassChip({ resizeIndex = (resizeIndex + 1) % resizeModes.size }, icon = RoundAspectIcon)
                             }
                         }
                     }
@@ -1157,7 +1156,7 @@ fun PlayerScreen(
                 modifier = Modifier.align(Alignment.CenterStart).displayCutoutPadding().padding(start = 24.dp)
             ) {
                 Box(Modifier) {
-                GlassButton(Icons.Rounded.LockOpen, { locked = false }, size = 56.dp, tint = Purple)
+                GlassButton(RoundLockOpenIcon, { locked = false }, size = 56.dp, tint = Purple)
             }}
         }
 
