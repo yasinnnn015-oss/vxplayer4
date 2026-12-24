@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Rational
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -26,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -90,7 +92,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // turn between upright and sideways at once, without the system's slow rotation animation
         window.attributes = window.attributes.apply {
-            rotationAnimation = android.view.WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
+            rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
         }
         // window colour shown before the first frame / during rotation = theme background
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF0F1B27.toInt()))
@@ -109,7 +111,11 @@ class MainActivity : ComponentActivity() {
                 val videoList = rememberLazyListState()
                 // the library and link pages stay upright; only the player turns sideways
                 LaunchedEffect(queue == null) {
-                    if (queue == null) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    if (queue == null) {
+                        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        delay(400)   // let the turn back finish before the status bar returns
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                    }
                 }
                 // Library <-> player: a very short cross-fade both ways.
                 AnimatedContent(
@@ -125,6 +131,8 @@ class MainActivity : ComponentActivity() {
                     if (q == null) {
                         HomeScreen(videoList, onPlay = { list, index ->
                             // start turning right at the tap, without waiting for the player to be built
+                            // the system honours the "no rotation animation" wish only for a full-screen window
+                            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
                             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                             restored = false; queue = list; startIndex = index
                         })
