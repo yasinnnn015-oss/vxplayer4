@@ -88,6 +88,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // turn between upright and sideways at once, without the system's slow rotation animation
+        window.attributes = window.attributes.apply {
+            rotationAnimation = android.view.WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
+        }
         // window colour shown before the first frame / during rotation = theme background
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF0F1B27.toInt()))
         if (Build.VERSION.SDK_INT >= 29) window.decorView.isForceDarkAllowed = false
@@ -107,22 +111,23 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(queue == null) {
                     if (queue == null) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 }
-                // Library <-> player: the library softly shrinks away while the player fades in over it.
-                // The player is only faded (never scaled) because its video surface cannot be transformed.
+                // Library <-> player: a very short cross-fade both ways.
                 AnimatedContent(
                     targetState = queue,
                     transitionSpec = {
                         if (targetState != null)
-                            fadeIn(enterSpec(300)) togetherWith
-                                (fadeOut(exitSpec(260)) + scaleOut(exitSpec(300), targetScale = 0.94f))
+                            fadeIn(enterSpec(120)) togetherWith fadeOut(exitSpec(120))
                         else
-                            (fadeIn(enterSpec(320)) + scaleIn(enterSpec(420), initialScale = 1.05f)) togetherWith
-                                fadeOut(exitSpec(220))
+                            fadeIn(enterSpec(120)) togetherWith fadeOut(exitSpec(100))
                     },
                     label = "screen"
                 ) { q ->
                     if (q == null) {
-                        HomeScreen(videoList, onPlay = { list, index -> restored = false; queue = list; startIndex = index })
+                        HomeScreen(videoList, onPlay = { list, index ->
+                            // start turning right at the tap, without waiting for the player to be built
+                            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                            restored = false; queue = list; startIndex = index
+                        })
                     } else {
                         key(q, startIndex) {
                             PlayerScreen(

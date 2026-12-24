@@ -210,7 +210,7 @@ private fun decodeSmart(b: ByteArray): String {
 }
 
 /** After a double-tap seek, a single tap seeks again if it comes within this many ms of the last seek. */
-private const val SEEK_CHAIN_MS = 900L
+private const val SEEK_CHAIN_MS = 1500L
 
 // ---------------------------------------------------------------- big play button
 
@@ -770,7 +770,7 @@ fun PlayerScreen(
                         override val doubleTapTimeoutMillis: Long get() = 200L
                     }
                 }
-                // after a double-tap seek, single taps keep seeking for a very short time (SEEK_CHAIN_MS)
+                // after a double-tap seek, single taps keep seeking for a while (SEEK_CHAIN_MS)
                 val chain = remember { longArrayOf(0L) }
                 val seekSum = remember { longArrayOf(0L) }
                 CompositionLocalProvider(LocalViewConfiguration provides quickTapVc) {
@@ -1046,11 +1046,12 @@ fun PlayerScreen(
                     GlassButton(
                         Icons.Rounded.SkipPrevious,
                         {
-                            // past the first 3 seconds: back to the start; before that: the previous video
-                            val restarts = player.currentPosition > player.maxSeekToPreviousPosition
-                            player.seekToPrevious()
+                            // one tap always goes to the previous video; on the first one it starts over
+                            if (hasPrev) {
+                                player.seekToPreviousMediaItem()
+                                hud = Hud(Icons.Rounded.SkipPrevious, "Previous", Alignment.TopCenter)
+                            } else player.seekTo(0)
                             player.play()
-                            if (hasPrev && !restarts) hud = Hud(Icons.Rounded.SkipPrevious, "Previous", Alignment.TopCenter)
                         },
                         modifier = Modifier.alpha(if (hasPrev) 1f else 0.4f), size = 52.dp, iconSize = 30.dp
                     )

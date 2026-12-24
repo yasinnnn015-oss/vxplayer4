@@ -864,14 +864,15 @@ private fun lineIcon(name: String, width: Float, draw: androidx.compose.ui.graph
         )
         .build()
 
-/** Select all: a tick inside a circle. */
+/** Select all: three ticked lines, centred on the 24 x 24 grid (4..20 top to bottom). */
 private val SelectAllMark: ImageVector by lazy {
-    lineIcon("SelectAllMark", 2f) {
-        moveTo(3.5f, 12f)
-        arcTo(8.5f, 8.5f, 0f, false, true, 20.5f, 12f)
-        arcTo(8.5f, 8.5f, 0f, false, true, 3.5f, 12f)
-        close()
-        moveTo(8f, 12.3f); lineTo(10.8f, 15.1f); lineTo(16.2f, 9.3f)
+    lineIcon("SelectAllMark", 1.8f) {
+        moveTo(3f, 6f); lineTo(5f, 8f); lineTo(9f, 4f)
+        moveTo(3f, 12f); lineTo(5f, 14f); lineTo(9f, 10f)
+        moveTo(3f, 18f); lineTo(5f, 20f); lineTo(9f, 16f)
+        moveTo(13f, 6f); horizontalLineTo(21f)
+        moveTo(13f, 12f); horizontalLineTo(21f)
+        moveTo(13f, 18f); horizontalLineTo(21f)
     }
 }
 

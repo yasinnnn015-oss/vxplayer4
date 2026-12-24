@@ -64,6 +64,8 @@ object SubtitleStore {
 
     /** [item] with all saved subtitles of its video; the newest one is selected. */
     fun attach(ctx: Context, item: MediaItem): MediaItem {
+        // most videos never had a subtitle loaded: skip the work, so long lists open faster
+        if (!prefs(ctx).contains(item.mediaId)) return item
         val subs = list(ctx, item.mediaId)
         return item.buildUpon()
             .setSubtitleConfigurations(subs.mapIndexed { i, s -> s.toConfig(i == subs.lastIndex) })
