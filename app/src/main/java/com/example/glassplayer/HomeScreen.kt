@@ -864,13 +864,14 @@ private fun lineIcon(name: String, width: Float, draw: androidx.compose.ui.graph
         )
         .build()
 
-/** Select all: a tick inside a rounded square. */
+/** Select all: a tick inside a circle. */
 private val SelectAllMark: ImageVector by lazy {
     lineIcon("SelectAllMark", 2f) {
-        moveTo(8f, 4f); horizontalLineTo(16f); quadTo(20f, 4f, 20f, 8f); verticalLineTo(16f)
-        quadTo(20f, 20f, 16f, 20f); horizontalLineTo(8f); quadTo(4f, 20f, 4f, 16f); verticalLineTo(8f)
-        quadTo(4f, 4f, 8f, 4f); close()
-        moveTo(8f, 12.5f); lineTo(11f, 15.5f); lineTo(16f, 9f)
+        moveTo(3.5f, 12f)
+        arcTo(8.5f, 8.5f, 0f, false, true, 20.5f, 12f)
+        arcTo(8.5f, 8.5f, 0f, false, true, 3.5f, 12f)
+        close()
+        moveTo(8f, 12.3f); lineTo(10.8f, 15.1f); lineTo(16.2f, 9.3f)
     }
 }
 
@@ -1160,7 +1161,7 @@ private fun VideoRow(
                                     frac <= 0f -> "New"
                                     else -> "${(frac * 100).toInt()}%"
                                 },
-                                color = Color(0xFF9CA3AF),
+                                color = Color(0xFFB8BEC7),
                                 fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
                             )
                         }
@@ -1173,7 +1174,7 @@ private fun VideoRow(
                             cleanTitle(v.name), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                             maxLines = 2, overflow = TextOverflow.Ellipsis
                         )
-                        Text(fmtSize(v.size), color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                        Text(fmtSize(v.size), color = Color(0xFFB8BEC7), fontSize = 11.sp)
                     }
                     if (selectionMode) {
                         Box(Modifier.size(32.dp).align(Alignment.CenterVertically), contentAlignment = Alignment.Center) {
