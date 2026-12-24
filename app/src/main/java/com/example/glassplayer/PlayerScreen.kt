@@ -210,7 +210,7 @@ private fun decodeSmart(b: ByteArray): String {
 }
 
 /** After a double-tap seek, a single tap seeks again if it comes within this many ms of the last seek. */
-private const val SEEK_CHAIN_MS = 2000L
+private const val SEEK_CHAIN_MS = 1500L
 
 // ---------------------------------------------------------------- big play button
 
