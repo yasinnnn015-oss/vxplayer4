@@ -789,15 +789,20 @@ fun PlayerScreen(
                 Box(
                     Modifier.fillMaxSize()
                         .pointerInput(locked) {
-                            // adds up repeated taps on the same side while the bubble is still on screen: 5, 10, 15 …
+                            // adds up repeated taps on the same side for as long as the chain lasts: 5, 10, 15 …
                             fun skip(forward: Boolean) {
                                 // at the very start or end nothing moves, so the number stays as it is
                                 if (!seekBy(if (forward) 5_000 else -5_000)) return
                                 val icon = if (forward) Icons.Rounded.Forward5 else Icons.Rounded.Replay5
-                                seekSum[0] = if (hud?.icon == icon) seekSum[0] + 5 else 5L
+                                // chain[0] is still the previous tap here; the sign of the sum remembers the side
+                                val goesOn = android.os.SystemClock.uptimeMillis() - chain[0] < SEEK_CHAIN_MS &&
+                                    (if (forward) seekSum[0] > 0 else seekSum[0] < 0)
+                                val step = if (forward) 5L else -5L
+                                seekSum[0] = if (goesOn) seekSum[0] + step else step
                                 hud = Hud(
-                                    icon, "${if (forward) "+" else "-"}${seekSum[0]}s",
-                                    if (forward) Alignment.CenterEnd else Alignment.CenterStart
+                                    icon, "${if (forward) "+" else "-"}${kotlin.math.abs(seekSum[0])}s",
+                                    if (forward) Alignment.CenterEnd else Alignment.CenterStart,
+                                    ms = SEEK_CHAIN_MS   // stays as long as the next tap still counts
                                 )
                             }
                             fun sideSeek(x: Float): Boolean = when {
