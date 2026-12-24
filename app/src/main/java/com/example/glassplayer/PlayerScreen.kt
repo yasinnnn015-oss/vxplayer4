@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.ScrubbingModeParameters
 import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.text.TextRenderer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -210,7 +211,7 @@ private fun decodeSmart(b: ByteArray): String {
 }
 
 /** After a double-tap seek, a single tap seeks again if it comes within this many ms of the last seek. */
-private const val SEEK_CHAIN_MS = 1500L
+private const val SEEK_CHAIN_MS = 2000L
 
 // ---------------------------------------------------------------- big play button
 
@@ -362,6 +363,10 @@ fun PlayerScreen(
             .build()
             .also { p ->
                 p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                // used for the +/-5 s skips: the decoder runs faster, the sound stays on
+                p.setScrubbingModeParameters(
+                    ScrubbingModeParameters.DEFAULT.buildUpon().setDisabledTrackTypes(emptySet()).build()
+                )
                 val first = startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
                 val saved = context.getSharedPreferences("resume", Context.MODE_PRIVATE)
                     .getLong(items[first].uri.toString(), 0L)
@@ -485,6 +490,12 @@ fun PlayerScreen(
         if (ms > 0 && (player.playbackState == Player.STATE_ENDED || now >= max - 1000L)) return false
         // exact, so a skip really moves 5 s and reaches the end: the nearest key frame can be
         // well before it, which let the same skip be repeated for ever
+        // fast seeking only until the new picture is on screen (see onRenderedFirstFrame)
+        player.setScrubbingModeEnabled(true)
+        scope.launch {
+            delay(1_000)   // in case no frame is reported, e.g. audio only
+            player.setScrubbingModeEnabled(false)
+        }
         player.setSeekParameters(SeekParameters.EXACT)
         player.seekTo((now + ms).coerceIn(0L, max))
         player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
@@ -610,6 +621,7 @@ fun PlayerScreen(
     DisposableEffect(player) {
         val l = object : Player.Listener {
             override fun onIsPlayingChanged(p: Boolean) { isPlaying = p }
+            override fun onRenderedFirstFrame() { player.setScrubbingModeEnabled(false) }
 
             override fun onCues(cueGroup: CueGroup) {
                 cueText = cueGroup.cues.mapNotNull { it.text?.toString() }.joinToString("\n")
