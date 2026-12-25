@@ -20,6 +20,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -28,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -118,6 +126,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 // Library <-> player: a very short cross-fade both ways.
+                // black while the screen turns: a turning black picture can't be seen
+                var cover by remember { mutableStateOf(false) }
+                val scope = rememberCoroutineScope()
+                Box(Modifier.fillMaxSize()) {
                 AnimatedContent(
                     targetState = queue,
                     transitionSpec = {
@@ -130,11 +142,17 @@ class MainActivity : ComponentActivity() {
                 ) { q ->
                     if (q == null) {
                         HomeScreen(videoList, onPlay = { list, index ->
-                            // start turning right at the tap, without waiting for the player to be built
-                            // the system honours the "no rotation animation" wish only for a full-screen window
-                            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-                            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                            restored = false; queue = list; startIndex = index
+                            if (!cover) {
+                                cover = true
+                                window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                                scope.launch {
+                                    delay(80)   // let the black frame reach the screen first
+                                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                    restored = false; queue = list; startIndex = index
+                                    delay(450)   // the turn is over
+                                    cover = false
+                                }
+                            }
                         })
                     } else {
                         key(q, startIndex) {
@@ -149,6 +167,8 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                }
+                if (cover) Box(Modifier.fillMaxSize().background(Color.Black))
                 }
             }
         }

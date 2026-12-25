@@ -500,14 +500,19 @@ fun PlayerScreen(
         e.apply()
     }
 
-    val goBack = {
-        saveProgress()
-        player.pause()
-        // rotate to portrait right away, so the library never shows up sideways for a moment
-        // full screen while turning, so there is no rotation animation (MainActivity lifts it again)
-        activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
-        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        onBack()
+    var leaving by remember { mutableStateOf(false) }
+    val goBack: () -> Unit = {
+        if (!leaving) {
+            leaving = true   // black first, then turn: no rotation is seen
+            saveProgress()
+            player.pause()
+            activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            scope.launch {
+                delay(80)
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                onBack()
+            }
+        }
     }
 
     // remembered so the home list can mark it
@@ -1367,5 +1372,6 @@ fun PlayerScreen(
             }
         }
         }
+        if (leaving) Box(Modifier.fillMaxSize().background(Color.Black))
     }
 }
