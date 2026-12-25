@@ -165,8 +165,8 @@ val LocalLightGlass = compositionLocalOf { false }
 // (the old version allocated three brushes per surface on every recomposition).
 private val GlassFill = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.06f)))
 internal val GlassBorder = Brush.linearGradient(listOf(Color.White.copy(0.55f), Color.White.copy(0.06f), Color.White.copy(0.22f)))
-/** The same thin edge in the theme colour, marking the last watched video. */
-internal val AccentBorder = Brush.linearGradient(listOf(Purple, Purple.copy(0.35f), Purple.copy(0.75f)))
+/** A solid edge in the theme colour, like a selected option: marks the last watched video. */
+internal val AccentBorder: Brush = androidx.compose.ui.graphics.SolidColor(Purple)
 private val GlassDim = Color.Black.copy(alpha = 0.28f)
 
 @Composable
@@ -186,7 +186,7 @@ fun Glass(
             .clip(shape)
             .background(if (LocalLightGlass.current) Color.White.copy(alpha = 0.32f) else GlassDim)
             .background(fill)
-            .border(1.dp, border, shape),
+            .border(if (border === AccentBorder) 1.5.dp else 1.dp, border, shape),
         content = content
     )
 }
@@ -385,7 +385,7 @@ fun GlassOptionRow(
     label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
     icon: ImageVector? = null
 ) {
-    val bg by animateColorAsState(if (selected) Purple else Color.White.copy(0.04f), glideSpec(240), label = "optBg")
+    val bg by animateColorAsState(Color.White.copy(0.04f), glideSpec(240), label = "optBg")
     val edge by animateColorAsState(if (selected) Purple else Color.White.copy(0.06f), glideSpec(240), label = "optEdge")
     val src = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(20.dp)

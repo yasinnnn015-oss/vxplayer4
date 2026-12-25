@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 // Library <-> player: a very short cross-fade both ways.
-                // black while the screen turns: a turning black picture can't be seen
+                // black while turning into the player: a turning black picture can't be seen
                 var cover by remember { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
                 Box(Modifier.fillMaxSize()) {

@@ -293,7 +293,7 @@ private fun ExtraSubtitle(player: ExoPlayer, item: Int, track: Int, onCue: (Stri
 @kotlin.OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrackChip(label: String, selected: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
-    val bg by animateColorAsState(if (selected) Purple else Color.White.copy(0.04f), glideSpec(240), label = "trackBg")
+    val bg by animateColorAsState(Color.White.copy(0.04f), glideSpec(240), label = "trackBg")
     val src = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
     Box(
@@ -500,19 +500,13 @@ fun PlayerScreen(
         e.apply()
     }
 
-    var leaving by remember { mutableStateOf(false) }
-    val goBack: () -> Unit = {
-        if (!leaving) {
-            leaving = true   // black first, then turn: no rotation is seen
-            saveProgress()
-            player.pause()
-            activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
-            scope.launch {
-                delay(80)
-                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                onBack()
-            }
-        }
+    val goBack = {
+        saveProgress()
+        player.pause()
+        // full screen while turning (MainActivity lifts it again)
+        activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        onBack()
     }
 
     // remembered so the home list can mark it
@@ -1372,6 +1366,5 @@ fun PlayerScreen(
             }
         }
         }
-        if (leaving) Box(Modifier.fillMaxSize().background(Color.Black))
     }
 }
