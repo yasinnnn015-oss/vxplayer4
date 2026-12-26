@@ -1344,7 +1344,7 @@ fun PlayerScreen(
                                         }
                                     }
                                     GlassChip(
-                                        { menu = null; resumeAfterPick = player.playWhenReady; subPicker.launch(arrayOf("*/*")) },
+                                        { resumeAfterPick = player.playWhenReady; subPicker.launch(arrayOf("*/*")) },
                                         Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), icon = Icons.Rounded.FolderOpen, label = "Load subtitle from file…"
                                     )
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
