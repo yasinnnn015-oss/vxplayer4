@@ -295,12 +295,11 @@ private fun ExtraSubtitle(player: ExoPlayer, item: Int, track: Int, onCue: (Stri
 @kotlin.OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrackChip(label: String, selected: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
-    val bg by animateColorAsState(Color.White.copy(0.04f), glideSpec(240), label = "trackBg")
+    val bg = Color.White.copy(0.04f)
     val src = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
     Box(
         Modifier.height(40.dp)
-            .pressScale(src, 0.92f)
             .clip(RoundedCornerShape(14.dp))
             .background(bg)
             .border(1.5.dp, if (selected) Purple else Color.White.copy(0.06f), RoundedCornerShape(14.dp))
@@ -809,13 +808,32 @@ fun PlayerScreen(
                             // While a seek chain is running, the seek fires the instant the finger touches down.
                             // (onTap alone has to wait for the double-tap timeout, which made fast tapping laggy.)
                             var handledOnPress = false
+                            var speedBeforeHold: Float? = null   // set while a side is held for 2x
                             detectTapGestures(
+                                onLongPress = { o ->
+                                    val onSide = o.x < size.width * 0.35f || o.x > size.width * 0.65f
+                                    if (!locked && onSide && player.isPlaying) {
+                                        speedBeforeHold = player.playbackParameters.speed
+                                        player.setPlaybackSpeed(2f)
+                                        hud = Hud(Icons.Rounded.Speed, "2x", Alignment.TopCenter, ms = 3_600_000)
+                                    }
+                                },
                                 onPress = { o ->
                                     handledOnPress = false
                                     val chained = !locked && android.os.SystemClock.uptimeMillis() - chain[0] < SEEK_CHAIN_MS
                                     if (chained && sideSeek(o.x)) {
                                         handledOnPress = true
                                         chain[0] = android.os.SystemClock.uptimeMillis() // keep the chain alive
+                                    }
+                                    // lifting the finger (or a cancelled touch) brings the old speed back
+                                    try {
+                                        tryAwaitRelease()
+                                    } finally {
+                                        speedBeforeHold?.let {
+                                            player.setPlaybackSpeed(it)
+                                            speedBeforeHold = null
+                                            hud = null
+                                        }
                                     }
                                 },
                                 onTap = { o ->
@@ -1311,9 +1329,9 @@ fun PlayerScreen(
                                         listOf(0xFFFFEA05, 0xFFFF0000, 0xFF0000FF, 0xFF00FF00, 0xFFFFFFFF).forEach { c ->
                                             val argb = c.toInt()
                                             val sel = subColor == argb
-                                            val bw by animateDpAsState(if (sel) 3.dp else 0.dp, pressSpec(), label = "swBorder")
-                                            val sc by animateFloatAsState(if (sel) 1.16f else 1f, pressSpec(), label = "swScale")
-                                            val bc by animateColorAsState(if (sel) Purple else Color.Transparent, glideSpec(240), label = "swColor")
+                                            val bw = if (sel) 3.dp else 0.dp
+                                            val sc = if (sel) 1.16f else 1f
+                                            val bc = if (sel) Purple else Color.Transparent
                                             Box(
                                                 Modifier.size(38.dp)
                                                     .graphicsLayer { scaleX = sc; scaleY = sc }

@@ -385,14 +385,14 @@ fun GlassOptionRow(
     label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
     icon: ImageVector? = null
 ) {
-    val bg by animateColorAsState(Color.White.copy(0.04f), glideSpec(240), label = "optBg")
-    val edge by animateColorAsState(if (selected) Purple else Color.White.copy(0.06f), glideSpec(240), label = "optEdge")
+    // a choice changes at once, without animation
+    val bg = Color.White.copy(0.04f)
+    val edge = if (selected) Purple else Color.White.copy(0.06f)
     val src = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(20.dp)
     Row(
         modifier.fillMaxWidth().padding(vertical = 4.dp)
             .height(56.dp)
-            .pressScale(src, 0.97f)
             .clip(shape)
             .background(bg)
             .border(1.5.dp, edge, shape)

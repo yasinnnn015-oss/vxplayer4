@@ -319,6 +319,9 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
         // saved by name so the choice survives closing the app
         mutableStateOf(runCatching { SortMode.valueOf(settings.getString("sort_by", "") ?: "") }.getOrDefault(SortMode.TimeDesc))
     }
+    var folderSortMode by remember {
+        mutableStateOf(runCatching { SortMode.valueOf(settings.getString("folder_sort_by", "") ?: "") }.getOrDefault(SortMode.NameAsc))
+    }
     var showSearch by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var appliedQuery by remember { mutableStateOf("") }
@@ -548,19 +551,32 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                             openContent = { folder ->
                                 var folderQuery by remember(folder.key) { mutableStateOf("") }
                                 var folderSearch by remember(folder.key) { mutableStateOf(false) }
-                                val shown = remember(folder.videos, folderQuery) {
+                                var folderShowSort by remember(folder.key) { mutableStateOf(false) }
+                                BackHandler(enabled = folderShowSort && pager.currentPage == 0) { folderShowSort = false }
+                                val shown = remember(videos, folder.videos, folderQuery, folderSortMode) {
+                                    val ids = folder.videos.mapTo(HashSet()) { it.id }
                                     val q = folderQuery.trim()
-                                    folder.videos.filter { it.name.contains(q, ignoreCase = true) }
+                                    // taken from the full list, which is in date order, so "Newest" works
+                                    val inFolder = (videos ?: emptyList()).filter { it.id in ids && it.name.contains(q, ignoreCase = true) }
+                                    sortVideos(inFolder, folderSortMode)
                                 }
                                 LibraryPage(
                                     listState = FolderNav.list, list = shown, query = folderQuery, showSearch = folderSearch,
                                     onToggleSearch = { folderSearch = !folderSearch; if (!folderSearch) folderQuery = "" },
                                     onQuery = { folderQuery = it },
                                     lastVideo = settings.getString("last_video", null),
-                                    granted = granted, sortMode = SortMode.NameAsc, showSort = false, prefs = prefs,
-                                    onToggleSort = {}, onSort = {},
+                                    granted = granted, sortMode = folderSortMode, showSort = folderShowSort, prefs = prefs,
+                                    onToggleSort = { folderShowSort = !folderShowSort },
+                                    onSort = { m ->
+                                        folderSortMode = m
+                                        settings.edit().putString("folder_sort_by", m.name).apply()
+                                    },
                                     onAllow = { permLauncher.launch(requiredPermissions()) },
-                                    onPlayAt = { i -> onPlay(shown.map { PlayItem(it.uri, it.name) }, i) },
+                                    onPlayAt = { i ->
+                                        val queue = shown.sortedWith(byName)
+                                        val start = queue.indexOfFirst { it.id == shown[i].id }.coerceAtLeast(0)
+                                        onPlay(queue.map { PlayItem(it.uri, it.name) }, start)
+                                    },
                                     onMore = { v -> dlg = Dlg.Menu(v, folder.title.takeIf { folder.custom }) },
                                     selectionMode = selectionMode,
                                     selectedIds = selectedIds,
@@ -655,7 +671,7 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
 
             GlassNavBar(
                 selected = pager.currentPage,
-                onSelect = { i -> scope.launch { pager.animateScrollToPage(i, animationSpec = glideSpec(380)) } },
+                onSelect = { i -> scope.launch { pager.animateScrollToPage(i, animationSpec = glideSpec(300)) } },
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
@@ -691,13 +707,13 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                                 dlg = Dlg.Rename(d.v)
                             }, icon = PencilIcon)
                             GlassActionRow("Delete", onClick = { dlg = Dlg.Delete(d.v) }, icon = TrashIcon)
-                            GlassActionRow("Video Details", onClick = { dlg = Dlg.Details(d.v) }, icon = Icons.Rounded.Info)
                             d.folder?.let { name ->
                                 GlassActionRow("Remove from folder", onClick = {
                                     folderStore.save(name, (folderStore.folders[name] ?: emptySet()) - d.v.uri.toString())
                                     dlg = null
                                 }, icon = Icons.Rounded.RemoveCircleOutline)
                             }
+                            GlassActionRow("Video Details", onClick = { dlg = Dlg.Details(d.v) }, icon = Icons.Rounded.Info)
                         }
                     }
                 }
@@ -793,7 +809,7 @@ private fun LibraryPage(
     onLongSelect: (DeviceVideo) -> Unit,
     onSelectAll: () -> Unit,
     onDeleteSelected: () -> Unit,
-    folderTitle: String? = null,            // set inside a folder: a back button, no sorting
+    folderTitle: String? = null,            // set inside a folder: a back button
     onBack: () -> Unit = {},
     folderActions: @Composable () -> Unit = {}
 ) {
@@ -826,10 +842,8 @@ private fun LibraryPage(
                         )
                     }
                     GlassButton(Icons.Rounded.Search, onToggleSearch)
-                    if (folderTitle == null) {
-                        Spacer(Modifier.width(10.dp))
-                        GlassButton(SortArrows, onToggleSort)
-                    }
+                    Spacer(Modifier.width(10.dp))
+                    GlassButton(SortArrows, onToggleSort)
                 }
                 folderActions()
                 }
@@ -917,7 +931,7 @@ private fun LibraryPage(
                 VideoRow(v, i, prefs,
                     Modifier.animateItem(
                         fadeInSpec = enterSpec(420),
-                        placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium, visibilityThreshold = IntOffset.VisibilityThreshold),
+                        placementSpec = null,
                         fadeOutSpec = tween(120)
                     ),
                     selectionMode = selectionMode, selected = v.id in selectedIds,
@@ -1251,7 +1265,7 @@ private fun VideoRow(
     Box(modifier) {
         Glass(
             Modifier.padding(vertical = 4.dp).fillMaxWidth()
-                .pressScale(src, 0.97f)
+                .then(if (selectionMode) Modifier else Modifier.pressScale(src, 0.97f))
                 .combinedClickable(
                     interactionSource = src, indication = null, onClick = onClick,
                     onLongClick = {

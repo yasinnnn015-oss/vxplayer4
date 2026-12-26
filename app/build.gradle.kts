@@ -18,6 +18,16 @@ android {
 
     buildFeatures { compose = true }
 
+    // one fixed key for every build (also on CI), so a new APK installs over the old one
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("vxplayer.keystore")
+            storePassword = "P6CvYYpDmMZ3NS3bPMJt"
+            keyAlias = "vxplayer"
+            keyPassword = "P6CvYYpDmMZ3NS3bPMJt"
+        }
+    }
+
     buildTypes {
         // The CI builds the "debug" variant. A debuggable build runs Compose and Kotlin in a slow
         // mode, so it is switched to a release-like build (still signed with the debug key,

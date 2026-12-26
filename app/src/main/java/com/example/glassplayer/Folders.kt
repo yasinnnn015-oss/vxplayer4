@@ -74,8 +74,7 @@ class FolderDialogState {
 }
 
 class VideoFolder(
-    val key: String, val title: String, val videos: List<DeviceVideo>, val custom: Boolean,
-    val kind: String = ""
+    val key: String, val title: String, val videos: List<DeviceVideo>, val custom: Boolean
 )
 
 private val EPISODE_PATTERNS = listOf(
@@ -109,7 +108,7 @@ fun buildFolders(videos: List<DeviceVideo>, custom: Map<String, Set<String>>): L
         .groupBy({ it.first.lowercase() }, { it })
         .map { (key, list) ->
             val title = list.first().first.split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
-            VideoFolder("s:$key", title, list.map { it.second }.sortedWith(byName), false, " · series")
+            VideoFolder("s:$key", title, list.map { it.second }.sortedWith(byName), false)
         }
         .sortedBy { it.title.lowercase() }
     // one folder per source; an episode from an unknown place stays in its series folder only
@@ -182,7 +181,7 @@ fun FoldersPage(
                     Text("No videos found yet. You can make your own folder.", color = Color(0xFFB8BEC7))
                 }
                 items(folders, key = { it.key }) { f ->
-                    FolderCard(f.title, "${f.videos.size} videos" + f.kind) {
+                    FolderCard(f.title, "${f.videos.size} videos") {
                         FolderNav.list = LazyListState()
                         FolderNav.open = f.key
                     }
