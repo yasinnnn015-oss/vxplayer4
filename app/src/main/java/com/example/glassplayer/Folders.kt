@@ -2,13 +2,19 @@ package com.example.glassplayer
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
@@ -47,6 +53,12 @@ class FolderStore(ctx: Context) {
         folders = read()
     }
 
+    fun rename(old: String, new: String) {
+        val ids = folders[old] ?: return
+        prefs.edit().remove(old).putStringSet(new, ids).apply()
+        folders = read()
+    }
+
     fun delete(name: String) {
         prefs.edit().remove(name).apply()
         folders = read()
@@ -58,6 +70,7 @@ class FolderDialogState {
     var creating by mutableStateOf(false)
     var picking by mutableStateOf<String?>(null)
     var deleting by mutableStateOf<String?>(null)
+    var renaming by mutableStateOf<String?>(null)
 }
 
 class VideoFolder(
@@ -137,27 +150,43 @@ fun FoldersPage(
     // while selecting, the back button leaves the selection first
     BackHandler(enabled = active && open != null && !selecting) { FolderNav.open = null }
 
-    if (open != null) {
-        openContent(open)
-        return
-    }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 130.dp)
-    ) {
-        item(key = "head") {
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Folders", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                GlassChip({ dialogs.creating = true }, label = "+ New folder")
-            }
-        }
-        if (folders.isEmpty()) item(key = "empty") {
-            Text("No videos found yet. You can make your own folder.", color = Color(0xFFB8BEC7))
-        }
-        items(folders, key = { it.key }) { f ->
-            FolderCard(f.title, "${f.videos.size} videos" + f.kind) {
-                FolderNav.list = LazyListState()
-                FolderNav.open = f.key
+    // hoisted, so coming out of a folder shows the list where it was left
+    val foldersScroll = rememberLazyListState()
+    // going in slides from the right, coming out slides back from the left
+    AnimatedContent(
+        targetState = open,
+        contentKey = { it != null },
+        transitionSpec = {
+            val dir = if (targetState != null) 1 else -1
+            (fadeIn(enterSpec(220, 50)) + slideInHorizontally(enterSpec(300)) { dir * it / 5 }) togetherWith
+                (fadeOut(exitSpec(110)) + slideOutHorizontally(exitSpec(160)) { -dir * it / 8 })
+        },
+        modifier = Modifier.fillMaxSize(),
+        label = "folderOpen"
+    ) { folder ->
+        if (folder != null) {
+            openContent(folder)
+        } else {
+            LazyColumn(
+                state = foldersScroll,
+                modifier = Modifier.fillMaxSize().statusBarsPadding(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 130.dp)
+            ) {
+                item(key = "head") {
+                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Folders", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        GlassChip({ dialogs.creating = true }, label = "+ New folder")
+                    }
+                }
+                if (folders.isEmpty()) item(key = "empty") {
+                    Text("No videos found yet. You can make your own folder.", color = Color(0xFFB8BEC7))
+                }
+                items(folders, key = { it.key }) { f ->
+                    FolderCard(f.title, "${f.videos.size} videos" + f.kind) {
+                        FolderNav.list = LazyListState()
+                        FolderNav.open = f.key
+                    }
+                }
             }
         }
     }
@@ -169,8 +198,42 @@ fun FolderDialogs(videos: List<DeviceVideo>?, store: FolderStore, state: FolderD
     var name by remember { mutableStateOf("") }
     var lastPick by remember { mutableStateOf("") }   // stays filled while the popup fades out
     state.picking?.let { lastPick = it }
-    BackHandler(enabled = state.creating || state.picking != null || state.deleting != null) {
-        state.creating = false; state.picking = null; state.deleting = null
+    var newName by remember { mutableStateOf("") }
+    var lastRename by remember { mutableStateOf("") }
+    state.renaming?.let {
+        if (it != lastRename) lastRename = it
+    }
+    LaunchedEffect(state.renaming) { state.renaming?.let { newName = it } }
+    BackHandler(enabled = state.creating || state.picking != null || state.deleting != null || state.renaming != null) {
+        state.creating = false; state.picking = null; state.deleting = null; state.renaming = null
+    }
+
+    GlassDialog(visible = state.renaming != null, onDismiss = { state.renaming = null }) {
+        Text("Rename folder", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        OutlinedTextField(
+            value = newName, onValueChange = { newName = it }, singleLine = true,
+            shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                focusedBorderColor = Purple, unfocusedBorderColor = Color.White.copy(0.3f), cursorColor = Purple
+            )
+        )
+        val clean = newName.trim()
+        val taken = clean != lastRename && clean in store.folders
+        if (taken && state.renaming != null) Text("A folder with this name exists", color = Color(0xFFB8BEC7), fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            GlassChip({ state.renaming = null }, Modifier.width(120.dp).height(52.dp), label = "Cancel")
+            GradientButton("Save", null, {
+                val old = state.renaming
+                if (old != null && clean.isNotEmpty() && !taken) {
+                    if (clean != old) {
+                        store.rename(old, clean)
+                        FolderNav.open = "c:$clean"
+                    }
+                    state.renaming = null
+                }
+            }, Modifier.width(120.dp))
+        }
     }
 
     GlassDialog(visible = state.creating, onDismiss = { state.creating = false }) {
@@ -201,24 +264,19 @@ fun FolderDialogs(videos: List<DeviceVideo>?, store: FolderStore, state: FolderD
 
     GlassDialog(visible = state.picking != null, onDismiss = { state.picking = null }) {
         val folder = lastPick
-        var chosen by remember(folder) { mutableStateOf(store.folders[folder] ?: emptySet()) }
-        Text("Choose videos", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items((videos ?: emptyList()).sortedWith(byName), key = { it.id }) { v ->
+        var chosen by remember(folder, state.picking != null) { mutableStateOf(emptySet<String>()) }
+        val inside = remember(folder, state.picking != null) { store.folders[folder] ?: emptySet() }
+        Text("Add videos", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        LazyColumn(Modifier.heightIn(max = 360.dp)) {
+            itemsIndexed((videos ?: emptyList()).filter { it.uri.toString() !in inside }.sortedWith(byName), key = { _, v -> v.id }) { i, v ->
                 val id = v.uri.toString()
                 val on = id in chosen
-                Text(
-                    cleanTitle(v.name), color = Color.White, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(0.04f))
-                        .border(1.5.dp, if (on) Purple else Color.Transparent, RoundedCornerShape(14.dp))
-                        .clickable { chosen = if (on) chosen - id else chosen + id }
-                        .padding(12.dp)
-                )
+                // the very same row as the playlist on the playback screen
+                GlassOptionRow("${i + 1}. ${cleanTitle(v.name)}", on, { chosen = if (on) chosen - id else chosen + id })
             }
         }
         GradientButton("Save", null, {
-            store.save(folder, chosen)
+            store.save(folder, (store.folders[folder] ?: emptySet()) + chosen)
             state.picking = null
         }, Modifier.fillMaxWidth())
     }

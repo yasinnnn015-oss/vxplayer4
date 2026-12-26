@@ -189,7 +189,9 @@ private fun prepareSubtitle(ctx: Context, src: Uri): SavedSub? {
     val safeExt = if (ext in setOf("srt", "vtt", "ass", "ssa", "ttml", "dfxp", "xml")) ext else "srt"
     val f = File(SubtitleStore.dir(ctx), "sub_${System.currentTimeMillis()}.$safeExt")
     f.writeText(text, Charsets.UTF_8)
-    return SavedSub(f, name, mime)
+    // keep read access to the original, to notice later that it was deleted
+    runCatching { ctx.contentResolver.takePersistableUriPermission(src, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    return SavedSub(f, name, mime, src.toString())
 }
 
 private fun decodeSmart(b: ByteArray): String {
@@ -526,7 +528,7 @@ fun PlayerScreen(
         extraSubs = emptySet()
         // show the subtitle that was loaded for this video earlier
         pendingSub = if (!subsEnabled) null
-            else items.getOrNull(currentIndex)?.let { SubtitleStore.list(context, it.uri.toString()).lastOrNull()?.key }
+            else items.getOrNull(currentIndex)?.let { SubtitleStore.available(context, it.uri.toString()).lastOrNull()?.key }
     }
     extraSubs.forEach { n ->
         key(currentIndex, n, subsVersion) { ExtraSubtitle(player, currentIndex, n) { extraCues[n] = it } }

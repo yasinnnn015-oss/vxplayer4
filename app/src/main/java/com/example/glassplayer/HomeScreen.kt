@@ -54,6 +54,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.SdStorage
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -129,7 +131,7 @@ fun cleanTitle(name: String): String {
 }
 
 private sealed interface Dlg {
-    data class Menu(val v: DeviceVideo) : Dlg
+    data class Menu(val v: DeviceVideo, val folder: String? = null) : Dlg   // folder: opened inside a hand-made one
     data class Rename(val v: DeviceVideo) : Dlg
     data class Delete(val v: DeviceVideo) : Dlg
     data class DeleteMany(val items: List<DeviceVideo>) : Dlg
@@ -559,7 +561,7 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                                     onToggleSort = {}, onSort = {},
                                     onAllow = { permLauncher.launch(requiredPermissions()) },
                                     onPlayAt = { i -> onPlay(shown.map { PlayItem(it.uri, it.name) }, i) },
-                                    onMore = { v -> dlg = Dlg.Menu(v) },
+                                    onMore = { v -> dlg = Dlg.Menu(v, folder.title.takeIf { folder.custom }) },
                                     selectionMode = selectionMode,
                                     selectedIds = selectedIds,
                                     onExitSelect = { exitSelection() },
@@ -585,8 +587,9 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                                     folderActions = {
                                         if (folder.custom) {
                                             Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                GlassChip({ folderDialogs.picking = folder.title }, label = "Add / remove")
-                                                GlassChip({ folderDialogs.deleting = folder.title }, label = "Delete folder")
+                                                GlassButton(Icons.Rounded.Add, { folderDialogs.picking = folder.title })
+                                                GlassButton(PencilIcon, { folderDialogs.renaming = folder.title })
+                                                GlassButton(TrashIcon, { folderDialogs.deleting = folder.title })
                                             }
                                         }
                                     }
@@ -689,6 +692,12 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                             }, icon = PencilIcon)
                             GlassActionRow("Delete", onClick = { dlg = Dlg.Delete(d.v) }, icon = TrashIcon)
                             GlassActionRow("Video Details", onClick = { dlg = Dlg.Details(d.v) }, icon = Icons.Rounded.Info)
+                            d.folder?.let { name ->
+                                GlassActionRow("Remove from folder", onClick = {
+                                    folderStore.save(name, (folderStore.folders[name] ?: emptySet()) - d.v.uri.toString())
+                                    dlg = null
+                                }, icon = Icons.Rounded.RemoveCircleOutline)
+                            }
                         }
                     }
                 }
