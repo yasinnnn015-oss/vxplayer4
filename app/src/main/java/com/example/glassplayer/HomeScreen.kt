@@ -53,6 +53,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.SdStorage
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -131,6 +133,7 @@ private sealed interface Dlg {
     data class Rename(val v: DeviceVideo) : Dlg
     data class Delete(val v: DeviceVideo) : Dlg
     data class DeleteMany(val items: List<DeviceVideo>) : Dlg
+    data class Details(val v: DeviceVideo) : Dlg
 }
 
 // ---------------------------------------------------------------- sorting
@@ -139,7 +142,9 @@ enum class SortMode(val label: String) {
     NameAsc("Name  A → Z"),
     NameDesc("Name  Z → A"),
     TimeAsc("Date  old → new"),
-    TimeDesc("Date  new → old")
+    TimeDesc("Date  new → old"),
+    SizeDesc("Size  large → small"),
+    SizeAsc("Size  small → large")
 }
 
 /** A → Z ignoring case, with numbers compared by value: "Part 2" comes before "Part 10". */
@@ -177,6 +182,8 @@ private fun sortVideos(list: List<DeviceVideo>, mode: SortMode): List<DeviceVide
         SortMode.TimeAsc -> list.reversed()
         SortMode.NameAsc -> list.sortedWith(byName)
         SortMode.NameDesc -> list.sortedWith(byName).reversed()
+        SortMode.SizeDesc -> list.sortedByDescending { it.size }
+        SortMode.SizeAsc -> list.sortedBy { it.size }
     }
 }
 
@@ -274,7 +281,7 @@ private fun applyRename(ctx: Context, v: DeviceVideo, newName: String): Boolean 
     return ctx.contentResolver.update(v.uri, cv, null, null) > 0
 }
 
-private fun fmtTime(ms: Long): String {
+internal fun fmtTime(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
     val h = s / 3600
     val m = (s % 3600) / 60
@@ -282,7 +289,7 @@ private fun fmtTime(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
 }
 
-private fun fmtSize(bytes: Long): String {
+internal fun fmtSize(bytes: Long): String {
     val mb = bytes / 1048576f
     return if (mb >= 1024) "%.1f GB".format(mb / 1024f) else "%.0f MB".format(mb)
 }
@@ -681,6 +688,14 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                                 dlg = Dlg.Rename(d.v)
                             }, icon = PencilIcon)
                             GlassActionRow("Delete", onClick = { dlg = Dlg.Delete(d.v) }, icon = TrashIcon)
+                            GlassActionRow("Video Details", onClick = { dlg = Dlg.Details(d.v) }, icon = Icons.Rounded.Info)
+                        }
+                    }
+                }
+                is Dlg.Details -> {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            VideoDetails(d.v) { dlg = null }
                         }
                     }
                 }
@@ -1019,20 +1034,25 @@ private val SortLetters: ImageVector by lazy {
 @Composable
 private fun SortPanel(mode: SortMode, onSort: (SortMode) -> Unit) {
     val byName = mode == SortMode.NameAsc || mode == SortMode.NameDesc
-    val first = mode == SortMode.NameAsc || mode == SortMode.TimeDesc   // A → Z / Newest
+    val bySize = mode == SortMode.SizeDesc || mode == SortMode.SizeAsc
+    val byDate = !byName && !bySize
+    val first = mode == SortMode.NameAsc || mode == SortMode.TimeDesc || mode == SortMode.SizeDesc   // A → Z / Newest / Largest
     // the same framed panel as the popups
     PopupPanel(Modifier.fillMaxWidth().padding(bottom = 12.dp), RoundedCornerShape(28.dp)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             SortChoice("Name", byName, { if (!byName) onSort(SortMode.NameAsc) }, Modifier.fillMaxWidth(), SortLetters)
-            SortChoice("Date", !byName, { if (byName) onSort(SortMode.TimeDesc) }, Modifier.fillMaxWidth(), Icons.Rounded.CalendarMonth)
+            SortChoice("Date", byDate, { if (!byDate) onSort(SortMode.TimeDesc) }, Modifier.fillMaxWidth(), Icons.Rounded.CalendarMonth)
+            SortChoice("Size", bySize, { if (!bySize) onSort(SortMode.SizeDesc) }, Modifier.fillMaxWidth(), Icons.Rounded.SdStorage)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SortChoice(
-                    if (byName) "A → Z" else "Newest", first,
-                    { onSort(if (byName) SortMode.NameAsc else SortMode.TimeDesc) }, Modifier.weight(1f)
+                    if (byName) "A → Z" else if (bySize) "Largest" else "Newest", first,
+                    { onSort(if (byName) SortMode.NameAsc else if (bySize) SortMode.SizeDesc else SortMode.TimeDesc) },
+                    Modifier.weight(1f)
                 )
                 SortChoice(
-                    if (byName) "Z → A" else "Oldest", !first,
-                    { onSort(if (byName) SortMode.NameDesc else SortMode.TimeAsc) }, Modifier.weight(1f)
+                    if (byName) "Z → A" else if (bySize) "Smallest" else "Oldest", !first,
+                    { onSort(if (byName) SortMode.NameDesc else if (bySize) SortMode.SizeAsc else SortMode.TimeAsc) },
+                    Modifier.weight(1f)
                 )
             }
         }
