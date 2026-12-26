@@ -273,7 +273,7 @@ fun GlassChip(
 }
 
 @Composable
-fun GradientButton(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun GradientButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val src = remember { MutableInteractionSource() }
     Box(
         modifier.height(52.dp)
@@ -284,7 +284,7 @@ fun GradientButton(text: String, icon: ImageVector, onClick: () -> Unit, modifie
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(icon, null, tint = Color.White)
+            if (icon != null) Icon(icon, null, tint = Color.White)
             Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
     }

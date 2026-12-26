@@ -36,46 +36,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
 
     private var queue by mutableStateOf<List<PlayItem>?>(null)
     private var startIndex by mutableIntStateOf(0)
     private var inPip by mutableStateOf(false)
-    // the player was rebuilt from what was saved: it waits paused instead of starting by itself
-    private var restored by mutableStateOf(false)
-
-    /** Remembers the open player, so closing the app in the background does not lose the screen. */
-    private fun saveOpenPlayer(items: List<PlayItem>, index: Int) {
-        val arr = JSONArray()
-        items.forEach { arr.put(JSONObject().put("u", it.uri.toString()).put("n", it.name)) }
-        getSharedPreferences("open_player", MODE_PRIVATE).edit()
-            .putString("queue", arr.toString()).putInt("index", index).apply()
-    }
-
-    private fun clearOpenPlayer() = getSharedPreferences("open_player", MODE_PRIVATE).edit().clear().apply()
-
-    private fun restoreOpenPlayer() {
-        val prefs = getSharedPreferences("open_player", MODE_PRIVATE)
-        runCatching {
-            val arr = JSONArray(prefs.getString("queue", null) ?: return)
-            val list = List(arr.length()) {
-                PlayItem(Uri.parse(arr.getJSONObject(it).getString("u")), arr.getJSONObject(it).getString("n"))
-            }
-            val index = prefs.getInt("index", 0).coerceIn(0, list.lastIndex)
-            val uri = list[index].uri
-            // a deleted file, or one another app only lent us for a while, can't be opened again
-            if (uri.scheme == "content" || uri.scheme == "file") contentResolver.openAssetFileDescriptor(uri, "r")!!.close()
-            startIndex = index
-            queue = list
-            restored = true
-        }
-    }
 
     private fun playSingle(uri: Uri) {
-        restored = false
         queue = listOf(PlayItem(uri, displayName(uri)))
         startIndex = 0
     }
@@ -109,7 +77,6 @@ class MainActivity : ComponentActivity() {
         val oldIntent = savedInstanceState != null ||
             (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (!oldIntent) intent?.let { handleIntent(it) }
-        if (queue == null) restoreOpenPlayer()
         // Android can bring the app back still holding the player's sideways setting (the process was
         // closed in the meantime): make the library upright before its first frame is drawn
         if (queue == null) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -148,7 +115,7 @@ class MainActivity : ComponentActivity() {
                                 scope.launch {
                                     delay(80)   // let the black frame reach the screen first
                                     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                                    restored = false; queue = list; startIndex = index
+                                    queue = list; startIndex = index
                                     delay(450)   // the turn is over
                                     cover = false
                                 }
@@ -160,10 +127,10 @@ class MainActivity : ComponentActivity() {
                                 items = q,
                                 startIndex = startIndex,
                                 inPip = inPip,
-                                onBack = { clearOpenPlayer(); queue = null },
+                                onBack = { queue = null },
                                 onEnterPip = ::enterPip,
-                                startPaused = restored,
-                                onIndex = { saveOpenPlayer(q, it) }
+                                startPaused = false,
+                                onIndex = {}
                             )
                         }
                     }

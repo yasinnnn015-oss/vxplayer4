@@ -337,7 +337,7 @@ fun PlayerScreen(
 
     val player = remember {
         // Smaller start-up buffers (playback begins after 0.5 s of data instead of 2.5 s),
-        // hardware-decoder fallback, and keyframe seeking so the +/-5 s buttons react at once.
+        // hardware-decoder fallback, and keyframe seeking so the +/-10 s buttons react at once.
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(15_000, 50_000, 250, 1_500)
             .setPrioritizeTimeOverSizeThresholds(true)
@@ -357,8 +357,8 @@ fun PlayerScreen(
                 androidx.media3.datasource.DefaultDataSource.Factory(context, http)
             ))
             .setLoadControl(loadControl)
-            .setSeekBackIncrementMs(5_000)
-            .setSeekForwardIncrementMs(5_000)
+            .setSeekBackIncrementMs(10_000)
+            .setSeekForwardIncrementMs(10_000)
             .build()
             .also { p ->
                 p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
@@ -483,7 +483,7 @@ fun PlayerScreen(
         val now = player.currentPosition
         if (ms < 0 && now <= 500L) return false
         if (ms > 0 && (player.playbackState == Player.STATE_ENDED || now >= max - 1000L)) return false
-        // exact, so a skip really moves 5 s and reaches the end: the nearest key frame can be
+        // exact, so a skip really moves 10 s and reaches the end: the nearest key frame can be
         // well before it, which let the same skip be repeated for ever
         player.setSeekParameters(SeekParameters.EXACT)
         player.seekTo((now + ms).coerceIn(0L, max))
@@ -783,15 +783,15 @@ fun PlayerScreen(
                 Box(
                     Modifier.fillMaxSize()
                         .pointerInput(locked) {
-                            // adds up repeated taps on the same side for as long as the chain lasts: 5, 10, 15 …
+                            // adds up repeated taps on the same side for as long as the chain lasts: 10, 20, 30 …
                             fun skip(forward: Boolean) {
                                 // at the very start or end nothing moves, so the number stays as it is
-                                if (!seekBy(if (forward) 5_000 else -5_000)) return
-                                val icon = if (forward) Icons.Rounded.Forward5 else Icons.Rounded.Replay5
+                                if (!seekBy(if (forward) 10_000 else -10_000)) return
+                                val icon = if (forward) Icons.Rounded.Forward10 else Icons.Rounded.Replay10
                                 // chain[0] is still the previous tap here; the sign of the sum remembers the side
                                 val goesOn = android.os.SystemClock.uptimeMillis() - chain[0] < SEEK_CHAIN_MS &&
                                     (if (forward) seekSum[0] > 0 else seekSum[0] < 0)
-                                val step = if (forward) 5L else -5L
+                                val step = if (forward) 10L else -10L
                                 seekSum[0] = if (goesOn) seekSum[0] + step else step
                                 hud = Hud(
                                     icon, "${if (forward) "+" else "-"}${kotlin.math.abs(seekSum[0])}s",
@@ -1053,7 +1053,7 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 20.dp else 10.dp)
                 ) {
-                    GlassButton(Icons.Rounded.Replay5, { seekBy(-5_000) }, size = 46.dp, iconSize = 26.dp)
+                    GlassButton(Icons.Rounded.Replay10, { seekBy(-10_000) }, size = 46.dp, iconSize = 26.dp)
                     GlassButton(
                         Icons.Rounded.SkipPrevious,
                         {
@@ -1085,7 +1085,7 @@ fun PlayerScreen(
                         },
                         modifier = Modifier.alpha(if (hasNext) 1f else 0.4f), size = 52.dp, iconSize = 30.dp
                     )
-                    GlassButton(Icons.Rounded.Forward5, { seekBy(5_000) }, size = 46.dp, iconSize = 26.dp)
+                    GlassButton(Icons.Rounded.Forward10, { seekBy(10_000) }, size = 46.dp, iconSize = 26.dp)
                 }
             }}
 

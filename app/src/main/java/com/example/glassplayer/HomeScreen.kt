@@ -45,6 +45,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.material.icons.rounded.Check
@@ -112,7 +114,8 @@ data class DeviceVideo(
     val uri: Uri,
     val name: String,
     val durationMs: Long,
-    val size: Long
+    val size: Long,
+    val source: String = "Downloads"   // where it came from, judged by where it is saved
 )
 
 private val VIDEO_EXT = setOf("mp4", "mkv", "avi", "mov", "webm", "3gp", "ts", "flv", "wmv", "m4v", "mpg", "mpeg")
@@ -140,7 +143,7 @@ enum class SortMode(val label: String) {
 }
 
 /** A → Z ignoring case, with numbers compared by value: "Part 2" comes before "Part 10". */
-private fun compareNames(a: String, b: String): Int {
+internal fun compareNames(a: String, b: String): Int {
     var i = 0
     var j = 0
     while (i < a.length && j < b.length) {
@@ -165,7 +168,7 @@ private fun compareNames(a: String, b: String): Int {
     return (a.length - i) - (b.length - j)
 }
 
-private val byName = Comparator<DeviceVideo> { a, b -> compareNames(a.name, b.name) }
+internal val byName = Comparator<DeviceVideo> { a, b -> compareNames(a.name, b.name) }
 
 private fun sortVideos(list: List<DeviceVideo>, mode: SortMode): List<DeviceVideo> {
     // the media list arrives newest first
@@ -223,6 +226,20 @@ private fun hasPerms(ctx: Context) = requiredPermissions().all {
     ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED
 }
 
+/** Which app (or the camera) saved the file, told by its folder; anything unknown counts as a download. */
+private fun sourceOf(path: String): String {
+    val p = path.lowercase()
+    return when {
+        "/dcim/camera/" in p -> "Camera"
+        "screenrecord" in p || "screen record" in p -> "Screen recordings"
+        "telegram" in p || "org.thunderdog" in p -> "Telegram"
+        "whatsapp" in p -> "WhatsApp"
+        "instagram" in p -> "Instagram"
+        "/bluetooth/" in p -> "Bluetooth"
+        else -> "Downloads"
+    }
+}
+
 private fun loadVideos(ctx: Context): List<DeviceVideo> {
     val out = mutableListOf<DeviceVideo>()
     val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
@@ -230,18 +247,22 @@ private fun loadVideos(ctx: Context): List<DeviceVideo> {
         MediaStore.Video.Media._ID,
         MediaStore.Video.Media.DISPLAY_NAME,
         MediaStore.Video.Media.DURATION,
-        MediaStore.Video.Media.SIZE
+        MediaStore.Video.Media.SIZE,
+        MediaStore.Video.Media.DATA
     )
     ctx.contentResolver.query(collection, proj, null, null, "${MediaStore.Video.Media.DATE_ADDED} DESC")?.use { c ->
         val idC = c.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
         val nameC = c.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
         val durC = c.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
         val sizeC = c.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+        val pathC = c.getColumnIndex(MediaStore.Video.Media.DATA)
         while (c.moveToNext()) {
             val id = c.getLong(idC)
+            val path = if (pathC >= 0) c.getString(pathC).orEmpty() else ""
             out += DeviceVideo(
                 id, ContentUris.withAppendedId(collection, id),
-                c.getString(nameC) ?: "Video", c.getLong(durC), c.getLong(sizeC)
+                c.getString(nameC) ?: "Video", c.getLong(durC), c.getLong(sizeC),
+                sourceOf(path)
             )
         }
     }
@@ -275,7 +296,10 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
     val prefs = remember { ctx.getSharedPreferences("resume", Context.MODE_PRIVATE) }
     val settings = remember { ctx.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     val clipboard = LocalClipboardManager.current
-    val pager = rememberPagerState(initialPage = 0, pageCount = { 2 })
+    val pager = rememberPagerState(initialPage = FolderNav.page, pageCount = { 3 })
+    LaunchedEffect(pager.currentPage) { FolderNav.page = pager.currentPage }
+    val folderStore = remember { FolderStore(ctx) }
+    val folderDialogs = remember { FolderDialogState() }
 
     var granted by remember { mutableStateOf(hasPerms(ctx)) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
@@ -494,6 +518,8 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
     BackHandler(enabled = dlg != null) { dlg = null }
     BackHandler(enabled = showSort) { showSort = false }
 
+    LaunchedEffect(pager.currentPage, FolderNav.open) { exitSelection() }
+
     Box(Modifier.fillMaxSize().background(HomeBg)) {
         val blurR by animateDpAsState(if (dlg != null) 22.dp else 0.dp, glideSpec(300), label = "homeBlur")
         Box(Modifier.fillMaxSize().then(if (blurR > 0.dp) Modifier.blur(blurR) else Modifier)) {
@@ -505,6 +531,63 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                     scaleX = sc; scaleY = sc
                 }) {
                 if (page == 0) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        FoldersPage(
+                            videos = videos, store = folderStore, dialogs = folderDialogs,
+                            active = pager.currentPage == 0,
+                            selecting = selectionMode,
+                            openContent = { folder ->
+                                var folderQuery by remember(folder.key) { mutableStateOf("") }
+                                var folderSearch by remember(folder.key) { mutableStateOf(false) }
+                                val shown = remember(folder.videos, folderQuery) {
+                                    val q = folderQuery.trim()
+                                    folder.videos.filter { it.name.contains(q, ignoreCase = true) }
+                                }
+                                LibraryPage(
+                                    listState = FolderNav.list, list = shown, query = folderQuery, showSearch = folderSearch,
+                                    onToggleSearch = { folderSearch = !folderSearch; if (!folderSearch) folderQuery = "" },
+                                    onQuery = { folderQuery = it },
+                                    lastVideo = settings.getString("last_video", null),
+                                    granted = granted, sortMode = SortMode.NameAsc, showSort = false, prefs = prefs,
+                                    onToggleSort = {}, onSort = {},
+                                    onAllow = { permLauncher.launch(requiredPermissions()) },
+                                    onPlayAt = { i -> onPlay(shown.map { PlayItem(it.uri, it.name) }, i) },
+                                    onMore = { v -> dlg = Dlg.Menu(v) },
+                                    selectionMode = selectionMode,
+                                    selectedIds = selectedIds,
+                                    onExitSelect = { exitSelection() },
+                                    onToggleSelect = { v ->
+                                        selectedIds = if (v.id in selectedIds) selectedIds - v.id else selectedIds + v.id
+                                    },
+                                    onLongSelect = { v ->
+                                        selectionMode = true
+                                        selectedIds = selectedIds + v.id
+                                    },
+                                    onSelectAll = {
+                                        val ids = shown.map { it.id }
+                                        selectedIds =
+                                            if (ids.isNotEmpty() && ids.all { it in selectedIds }) selectedIds - ids.toSet()
+                                            else selectedIds + ids
+                                    },
+                                    onDeleteSelected = {
+                                        val items = (videos ?: emptyList()).filter { it.id in selectedIds }
+                                        if (items.isNotEmpty()) dlg = Dlg.DeleteMany(items)
+                                    },
+                                    folderTitle = folder.title,
+                                    onBack = { FolderNav.open = null },
+                                    folderActions = {
+                                        if (folder.custom) {
+                                            Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                GlassChip({ folderDialogs.picking = folder.title }, label = "Add / remove")
+                                                GlassChip({ folderDialogs.deleting = folder.title }, label = "Delete folder")
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        )
+                    }
+                } else if (page == 1) {
                     LibraryPage(
                         listState = videoList, list = sorted, query = query, showSearch = showSearch,
                         onToggleSearch = { showSearch = !showSearch; if (!showSearch) query = "" },
@@ -568,6 +651,8 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
         }
 
 
+        FolderDialogs(videos, folderStore, folderDialogs)
+
         GlassDialog(visible = dlg != null, onDismiss = { dlg = null }) {
             // popup -> popup (e.g. Menu -> Rename / Delete): the content glides over to the next one,
             // same motion as the player's menus
@@ -609,7 +694,7 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                     Text("The files will be removed from your phone.", color = Color.White.copy(0.6f), fontSize = 13.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         GlassChip({ dlg = null }, Modifier.width(140.dp).height(52.dp), label = "Cancel")
-                        GradientButton("Delete", Icons.Rounded.Delete, {
+                        GradientButton("Delete", null, {
                             doDeleteMany(d.items)
                             dlg = null
                         }, Modifier.width(140.dp))
@@ -628,7 +713,7 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         GlassChip({ dlg = null }, Modifier.width(140.dp).height(52.dp), label = "Cancel")
-                        GradientButton("Save", Icons.Rounded.Edit, {
+                        GradientButton("Save", null, {
                             doRename(d.v, renameText)
                             dlg = null
                         }, Modifier.width(140.dp))
@@ -643,7 +728,7 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                     Text("The file will be removed from your phone.", color = Color.White.copy(0.6f), fontSize = 13.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         GlassChip({ dlg = null }, Modifier.width(140.dp).height(52.dp), label = "Cancel")
-                        GradientButton("Delete", Icons.Rounded.Delete, {
+                        GradientButton("Delete", null, {
                             doDelete(d.v)
                             dlg = null
                         }, Modifier.width(140.dp))
@@ -683,7 +768,10 @@ private fun LibraryPage(
     onToggleSelect: (DeviceVideo) -> Unit,
     onLongSelect: (DeviceVideo) -> Unit,
     onSelectAll: () -> Unit,
-    onDeleteSelected: () -> Unit
+    onDeleteSelected: () -> Unit,
+    folderTitle: String? = null,            // set inside a folder: a back button, no sorting
+    onBack: () -> Unit = {},
+    folderActions: @Composable () -> Unit = {}
 ) {
     // left-to-right layout even when the phone language is Persian / RTL
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -697,17 +785,29 @@ private fun LibraryPage(
             if (selectionMode) {
                 SelectionBar(list, selectedIds, onExitSelect, onSelectAll, onDeleteSelected, Modifier.padding(bottom = 12.dp))
             } else {
+                Column {
                 Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (folderTitle != null) {
+                        GlassButton(Icons.AutoMirrored.Rounded.ArrowBack, onBack)
+                        Spacer(Modifier.width(10.dp))
+                    }
                     Column(Modifier.weight(1f)) {
-                        Text("VX Player", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            folderTitle ?: "VX Player", color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fontSize = if (folderTitle != null) 22.sp else 30.sp, fontWeight = FontWeight.Bold
+                        )
                         Text(
                             if (list != null) "${list.size} videos" else "Your videos",
                             color = Color.White.copy(0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
                     GlassButton(Icons.Rounded.Search, onToggleSearch)
-                    Spacer(Modifier.width(10.dp))
-                    GlassButton(SortArrows, onToggleSort)
+                    if (folderTitle == null) {
+                        Spacer(Modifier.width(10.dp))
+                        GlassButton(SortArrows, onToggleSort)
+                    }
+                }
+                folderActions()
                 }
             }
         }
@@ -786,7 +886,7 @@ private fun LibraryPage(
             }
         } else if (list.isEmpty()) {
             item {
-                Text(if (query.isNotBlank()) "No videos match your search." else "No videos found on this phone.", color = Color.White.copy(0.7f), modifier = Modifier.padding(24.dp))
+                Text(if (query.isNotBlank()) "No videos match your search." else if (folderTitle != null) "No videos in this folder." else "No videos found on this phone.", color = Color.White.copy(0.7f), modifier = Modifier.padding(24.dp))
             }
         } else {
             itemsIndexed(list, key = { _, v -> v.id }) { i, v ->
@@ -1032,14 +1132,15 @@ private fun LinkPage(
 private fun GlassNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     // one flat layer at 70% opacity (30% see-through)
     Box(
-        modifier.navigationBarsPadding().padding(horizontal = 40.dp, vertical = 14.dp).fillMaxWidth()
+        modifier.navigationBarsPadding().padding(horizontal = 24.dp, vertical = 14.dp).fillMaxWidth()
             .clip(RoundedCornerShape(50))
             .background(Color(0xFF0B0B1A).copy(alpha = 0.70f))
             .border(1.dp, GlassBorder, RoundedCornerShape(50))
     ) {
         Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            NavItem(PlaylistIcon, "Videos", selected == 0, { onSelect(0) }, Modifier.weight(1f))
-            NavItem(Icons.Rounded.Link, "Link", selected == 1, { onSelect(1) }, Modifier.weight(1f))
+            NavItem(Icons.Rounded.Folder, "Folders", selected == 0, { onSelect(0) }, Modifier.weight(1f))
+            NavItem(PlaylistIcon, "Videos", selected == 1, { onSelect(1) }, Modifier.weight(1f))
+            NavItem(Icons.Rounded.Link, "Link", selected == 2, { onSelect(2) }, Modifier.weight(1f))
         }
     }
 }
@@ -1069,7 +1170,7 @@ private fun NavItem(icon: ImageVector, label: String, active: Boolean, onClick: 
 }
 
 @Composable
-private fun GlassDialog(visible: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun GlassDialog(visible: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Scrim(visible, onDismiss, 0.55f)
         PopIn(visible, Modifier.align(Alignment.Center)) {
