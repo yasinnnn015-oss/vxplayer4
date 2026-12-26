@@ -535,6 +535,7 @@ fun PlayerScreen(
 
     // ---- subtitle from file ----
     var resumeAfterPick by remember { mutableStateOf(false) }
+    var subLoads by remember { mutableIntStateOf(0) }   // files loaded on this screen
     val subPicker = rememberLauncherForActivityResult(OpenSubtitle()) { u ->
         if (u == null) player.playWhenReady = resumeAfterPick
         if (u != null) {
@@ -562,6 +563,7 @@ fun PlayerScreen(
                     player.setMediaItems(playlist, idx, pos)
                     player.prepare()
                     player.playWhenReady = resumeAfterPick
+                    subLoads++
                     hud = Hud(RoundCcIcon, "Subtitle loaded", Alignment.TopCenter)
                 }
             }
@@ -1233,8 +1235,11 @@ fun PlayerScreen(
 
                         when (target) {
                             MenuType.SubStyle -> {
+                                val styleScroll = rememberScrollState()
+                                // the load button is at the bottom: after a load, go back up to the tracks
+                                LaunchedEffect(subLoads) { if (subLoads > 0) styleScroll.animateScrollTo(0) }
                                 Column(
-                                    Modifier.verticalScroll(rememberScrollState()),
+                                    Modifier.verticalScroll(styleScroll),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     // subtitles inside the video and files loaded from the phone
