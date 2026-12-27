@@ -1,5 +1,7 @@
 package com.example.glassplayer
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import android.Manifest
 import android.app.Activity
 import android.app.RecoverableSecurityException
@@ -294,6 +296,11 @@ internal fun fmtTime(ms: Long): String {
 internal fun fmtSize(bytes: Long): String {
     val mb = bytes / 1048576f
     return if (mb >= 1024) "%.1f GB".format(mb / 1024f) else "%.0f MB".format(mb)
+}
+
+/** Height of the bubble + tabs, measured, so lists end right above them on every phone. */
+internal object BottomSpace {
+    var height by mutableStateOf(130.dp)
 }
 
 // ---------------------------------------------------------------- home (2 pages + bottom bar)
@@ -667,7 +674,12 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                 }
             }
 
-            Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+            val density = LocalDensity.current
+            Column(
+                Modifier.align(Alignment.BottomCenter)
+                    .onSizeChanged { BottomSpace.height = with(density) { it.height.toDp() } },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 PlayerArgs.watchTick   // redraw after coming back from the player
                 val lastUri = settings.getString("last_video", null)
                 val last = sortedAll?.firstOrNull { it.uri.toString() == lastUri }
@@ -831,7 +843,7 @@ private fun LibraryPage(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 215.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = BottomSpace.height + 4.dp)
     ) {
         item(key = "library_header") {
             if (selectionMode) {
@@ -1120,7 +1132,7 @@ private fun LinkPage(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 215.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = BottomSpace.height + 4.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(Modifier.enterRise(0)) {
@@ -1188,9 +1200,10 @@ private fun LastWatchedBubble(v: DeviceVideo, watchedMs: Long, onClose: () -> Un
     val src = remember { MutableInteractionSource() }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
-            Modifier.padding(horizontal = 24.dp).fillMaxWidth().pressScale(src, 0.96f)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xFF0B0B1A).copy(alpha = 0.85f))
+            Modifier.padding(horizontal = 16.dp).fillMaxWidth().pressScale(src, 0.96f)
+                .clip(RoundedCornerShape(28.dp))
+                .background(PanelBg)
+                .border(1.dp, GlassBorder, RoundedCornerShape(28.dp))
                 .clickable(interactionSource = src, indication = null, onClick = onClick)
                 .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1224,11 +1237,11 @@ private fun LastWatchedBubble(v: DeviceVideo, watchedMs: Long, onClose: () -> Un
 
 @Composable
 private fun GlassNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    // one flat layer at 70% opacity (30% see-through)
+    // solid, in the popup colour: nothing shows through
     Box(
-        modifier.navigationBarsPadding().padding(horizontal = 24.dp, vertical = 14.dp).fillMaxWidth()
+        modifier.navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 14.dp).fillMaxWidth()
             .clip(RoundedCornerShape(50))
-            .background(Color(0xFF0B0B1A).copy(alpha = 0.70f))
+            .background(PanelBg)
             .border(1.dp, GlassBorder, RoundedCornerShape(50))
     ) {
         Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

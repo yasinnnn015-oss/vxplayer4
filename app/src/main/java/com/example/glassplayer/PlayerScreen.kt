@@ -388,7 +388,7 @@ fun PlayerScreen(
     var currentIndex by remember { mutableIntStateOf(firstIndex) }
     var hasNext by remember { mutableStateOf(items.size > 1) }
     var hasPrev by remember { mutableStateOf(firstIndex > 0) }
-    var controlsVisible by remember { mutableStateOf(true) }
+    var controlsVisible by remember { mutableStateOf(false) }
     var locked by remember { mutableStateOf(false) }
     var scrub by remember { mutableStateOf<Float?>(null) }
     var hud by remember { mutableStateOf<Hud?>(null) }
