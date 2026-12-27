@@ -1,5 +1,7 @@
 package com.example.glassplayer
 
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
 import android.Manifest
@@ -686,13 +688,20 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                 if (last != null && !selectionMode && settings.getString("bubble_closed", null) != lastUri) {
                     val watched = if (prefs.getBoolean("done_$lastUri", false)) last.durationMs
                         else prefs.getLong(lastUri, 0L).coerceIn(0L, last.durationMs.coerceAtLeast(0L))
-                    LastWatchedBubble(last, watched, onClose = {
-                        settings.edit().putString("bubble_closed", lastUri).apply()
-                        PlayerArgs.watchTick++   // redraw without the bubble
-                    }) {
-                        val queue = sortedAll.orEmpty().sortedWith(byName)
-                        onPlay(queue.map { PlayItem(it.uri, it.name) }, queue.indexOfFirst { it.id == last.id }.coerceAtLeast(0))
-                    }
+                    // same order as the queue: previous / next are the neighbours by name
+                    val queue = sortedAll.orEmpty().sortedWith(byName)
+                    val at = queue.indexOfFirst { it.id == last.id }.coerceAtLeast(0)
+                    fun play(index: Int) = onPlay(queue.map { PlayItem(it.uri, it.name) }, index)
+                    LastWatchedBubble(
+                        last, watched,
+                        onClose = {
+                            settings.edit().putString("bubble_closed", lastUri).apply()
+                            PlayerArgs.watchTick++   // redraw without the bubble
+                        },
+                        onPrevious = if (at > 0) ({ play(at - 1) }) else null,
+                        onNext = if (at < queue.lastIndex) ({ play(at + 1) }) else null,
+                        onClick = { play(at) }
+                    )
                 }
                 GlassNavBar(
                     selected = pager.currentPage,
@@ -1203,18 +1212,21 @@ private fun LinkPage(
 
 /** The last watched video, floating above the tabs: name and how far it was watched. */
 @Composable
-private fun LastWatchedBubble(v: DeviceVideo, watchedMs: Long, onClose: () -> Unit, onClick: () -> Unit) {
+private fun LastWatchedBubble(
+    v: DeviceVideo, watchedMs: Long, onClose: () -> Unit,
+    onPrevious: (() -> Unit)?, onNext: (() -> Unit)?, onClick: () -> Unit
+) {
     val src = remember { MutableInteractionSource() }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(
+        Column(
             Modifier.padding(horizontal = 16.dp).fillMaxWidth().pressScale(src, 0.96f)
                 .clip(RoundedCornerShape(28.dp))
                 .background(PanelBg)
                 .border(1.dp, GlassBorder, RoundedCornerShape(28.dp))
                 .clickable(interactionSource = src, indication = null, onClick = onClick)
-                .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(start = 8.dp, top = 8.dp, bottom = 4.dp, end = 6.dp)
         ) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
             VideoThumb(v, Modifier.width(96.dp).aspectRatio(16 / 9f).clip(RoundedCornerShape(14.dp)))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -1231,14 +1243,30 @@ private fun LastWatchedBubble(v: DeviceVideo, watchedMs: Long, onClose: () -> Un
                 }
                 Text("${fmtTime(watchedMs)} / ${fmtTime(v.durationMs)}", color = Color.White.copy(0.7f), fontSize = 12.sp)
             }
-            Spacer(Modifier.width(10.dp))
-            Icon(Icons.Rounded.PlayArrow, null, tint = Color.White)
-            Spacer(Modifier.width(2.dp))
+            Spacer(Modifier.width(4.dp))
             Icon(
                 Icons.Rounded.Close, "Close", tint = Color.White.copy(0.7f),
-                modifier = Modifier.clip(CircleShape).clickable(onClick = onClose).padding(8.dp).size(20.dp)
+                modifier = Modifier.align(Alignment.Top).clip(CircleShape).clickable(onClick = onClose).padding(8.dp).size(18.dp)
             )
+          }
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+              BubbleButton(Icons.Rounded.SkipPrevious, "Previous video", onPrevious, 26.dp)
+              BubbleButton(Icons.Rounded.PlayArrow, "Play", onClick, 32.dp)
+              BubbleButton(Icons.Rounded.SkipNext, "Next video", onNext, 26.dp)
+          }
         }
+    }
+}
+
+@Composable
+private fun BubbleButton(icon: ImageVector, label: String, onClick: (() -> Unit)?, size: androidx.compose.ui.unit.Dp) {
+    Box(
+        Modifier.size(width = 56.dp, height = 40.dp).clip(RoundedCornerShape(50))
+            // a disabled button still swallows the tap, so it does not start the video
+            .clickable { onClick?.invoke() },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, label, tint = Color.White.copy(if (onClick != null) 1f else 0.3f), modifier = Modifier.size(size))
     }
 }
 
