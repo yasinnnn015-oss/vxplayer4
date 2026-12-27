@@ -691,7 +691,7 @@ fun PlayerScreen(
         val c = WindowCompat.getInsetsController(window, window.decorView)
         c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         c.hide(WindowInsetsCompat.Type.systemBars())
-        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        // MainActivity owns orientation changes; do not request landscape here.
         onDispose {
             c.show(WindowInsetsCompat.Type.systemBars())
             window.attributes = window.attributes.apply {

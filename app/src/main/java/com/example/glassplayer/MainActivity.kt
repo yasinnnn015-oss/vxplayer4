@@ -79,9 +79,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             GlassTheme {
                 val videoList = rememberLazyListState()
-                // the library and link pages stay upright; only the player turns sideways
-                LaunchedEffect(queue == null) {
-                    if (queue == null) {
+                // Keep orientation changes in one place. This avoids the player and
+                // activity issuing competing landscape/portrait requests during exit.
+                LaunchedEffect(queue != null) {
+                    if (queue != null) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    } else {
                         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                         window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
                     }
