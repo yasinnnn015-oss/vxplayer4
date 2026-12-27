@@ -484,11 +484,10 @@ fun PlayerScreen(
         val now = player.currentPosition
         if (ms < 0 && now <= 500L) return false
         if (ms > 0 && (player.playbackState == Player.STATE_ENDED || now >= max - 1000L)) return false
-        // exact, so a skip really moves 10 s and reaches the end: the nearest key frame can be
-        // well before it, which let the same skip be repeated for ever
-        player.setSeekParameters(SeekParameters.EXACT)
+        // Seeking to the nearest sync frame is much faster than EXACT seeking,
+        // which can require decoding every frame between the keyframe and target.
+        // Keep CLOSEST_SYNC active for the whole seek instead of switching it back immediately.
         player.seekTo((now + ms).coerceIn(0L, max))
-        player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
         return true
     }
 
@@ -504,9 +503,7 @@ fun PlayerScreen(
     val goBack = {
         saveProgress()
         player.pause()
-        // full screen while turning (MainActivity lifts it again)
-        activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
-        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        // MainActivity restores portrait mode after the player screen is removed.
         onBack()
     }
 

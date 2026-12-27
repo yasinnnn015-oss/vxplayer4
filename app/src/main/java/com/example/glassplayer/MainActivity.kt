@@ -94,9 +94,8 @@ class MainActivity : ComponentActivity() {
                 ) { q ->
                     if (q == null) {
                         HomeScreen(videoList, onPlay = { list, index ->
-                            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-                            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                            queue = list; startIndex = index
+                            startIndex = index
+                            queue = list
                         })
                     } else {
                         key(q, startIndex) {
