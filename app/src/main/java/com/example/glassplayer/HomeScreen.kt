@@ -857,7 +857,14 @@ private fun LibraryPage(
                     }
                     Column(Modifier.weight(1f)) {
                         Text(
-                            folderTitle ?: "VX Player", color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            androidx.compose.ui.text.buildAnnotatedString {
+                                if (folderTitle != null) append(folderTitle) else {
+                                    pushStyle(androidx.compose.ui.text.SpanStyle(color = Purple))
+                                    append("VX")
+                                    pop()
+                                    append(" Player")
+                                }
+                            }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             fontSize = if (folderTitle != null) 22.sp else 30.sp, fontWeight = FontWeight.Bold
                         )
                         Text(
