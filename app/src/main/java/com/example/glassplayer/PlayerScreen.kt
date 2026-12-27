@@ -507,9 +507,9 @@ fun PlayerScreen(
         onBack()
     }
 
-    // remembered so the home list can mark it
+    // remembered for the bubble on the home screen
     LaunchedEffect(currentIndex) {
-        items.getOrNull(currentIndex)?.let { settings.edit().putString("last_video", it.uri.toString()).apply() }
+        items.getOrNull(currentIndex)?.let { settings.edit().putString("last_video", it.uri.toString()).remove("bubble_closed").apply() }
     }
 
     // ---- extra subtitles ----

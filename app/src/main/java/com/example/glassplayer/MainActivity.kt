@@ -1,142 +1,38 @@
 package com.example.glassplayer
 
-import android.app.PictureInPictureParams
 import android.content.Intent
-import android.content.pm.ActivityInfo
-import android.content.res.Configuration
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.OpenableColumns
-import android.util.Rational
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 
 class MainActivity : ComponentActivity() {
-
-    private var queue by mutableStateOf<List<PlayItem>?>(null)
-    private var startIndex by mutableIntStateOf(0)
-    private var inPip by mutableStateOf(false)
-
-    private fun playSingle(uri: Uri) {
-        queue = listOf(PlayItem(uri, displayName(uri)))
-        startIndex = 0
-    }
-
-    private fun handleIntent(intent: Intent) {
-        intent.data?.let { playSingle(it) }   // "Open with…" from other apps
-    }
-
-    private fun displayName(uri: Uri): String {
-        if (uri.scheme == "content") {
-            runCatching {
-                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                    if (c.moveToFirst()) c.getString(0)?.let { return it }
-                }
-            }
-        }
-        return Uri.decode(uri.lastPathSegment ?: "Video").substringAfterLast('/')
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // turn between upright and sideways at once, without the system's slow rotation animation
-        window.attributes = window.attributes.apply {
-            rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
-        }
         // window colour shown before the first frame / during rotation = theme background
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF0F1B27.toInt()))
         if (Build.VERSION.SDK_INT >= 29) window.decorView.isForceDarkAllowed = false
-        // when Android rebuilds the app (or it is reopened from recents) the intent is an old one
-        val oldIntent = savedInstanceState != null ||
-            (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (!oldIntent) intent?.let { handleIntent(it) }
-        // Android can bring the app back still holding the player's sideways setting (the process was
-        // closed in the meantime): make the library upright before its first frame is drawn
-        if (queue == null) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-
         setContent {
             GlassTheme {
                 val videoList = rememberLazyListState()
-                // Keep orientation changes in one place. This avoids the player and
-                // activity issuing competing landscape/portrait requests during exit.
-                LaunchedEffect(queue != null) {
-                    if (queue != null) {
-                        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-                        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                    } else {
-                        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-                    }
-                }
-                // into the player and back out of it at once, the same both ways
-                AnimatedContent(
-                    targetState = queue,
-                    transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-                    label = "screen"
-                ) { q ->
-                    if (q == null) {
-                        HomeScreen(videoList, onPlay = { list, index ->
-                            startIndex = index
-                            queue = list
-                        })
-                    } else {
-                        key(q, startIndex) {
-                            PlayerScreen(
-                                items = q,
-                                startIndex = startIndex,
-                                inPip = inPip,
-                                onBack = { queue = null },
-                                onEnterPip = ::enterPip,
-                                startPaused = false,
-                                onIndex = {}
-                            )
-                        }
-                    }
-                }
+                HomeScreen(videoList, onPlay = { list, index ->
+                    PlayerArgs.queue = list
+                    PlayerArgs.startIndex = index
+                    startActivity(Intent(this, PlayerActivity::class.java))
+                    @Suppress("DEPRECATION")
+                    overridePendingTransition(0, 0)
+                })
             }
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        handleIntent(intent)
-    }
-
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (queue != null) enterPip()
-    }
-
-    private fun enterPip() {
-        enterPictureInPictureMode(
-            PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
-        )
-    }
-
-    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        inPip = isInPictureInPictureMode
+    override fun onResume() {
+        super.onResume()
+        // watch positions may have changed in the player: redraw the rows and the bubble
+        PlayerArgs.watchTick++
     }
 }

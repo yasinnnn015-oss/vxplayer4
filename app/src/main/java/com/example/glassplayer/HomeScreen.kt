@@ -564,7 +564,6 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                                     listState = FolderNav.list, list = shown, query = folderQuery, showSearch = folderSearch,
                                     onToggleSearch = { folderSearch = !folderSearch; if (!folderSearch) folderQuery = "" },
                                     onQuery = { folderQuery = it },
-                                    lastVideo = settings.getString("last_video", null),
                                     granted = granted, sortMode = folderSortMode, showSort = folderShowSort, prefs = prefs,
                                     onToggleSort = { folderShowSort = !folderShowSort },
                                     onSort = { m ->
@@ -618,7 +617,6 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                         listState = videoList, list = sorted, query = query, showSearch = showSearch,
                         onToggleSearch = { showSearch = !showSearch; if (!showSearch) query = "" },
                         onQuery = { query = it },
-                        lastVideo = settings.getString("last_video", null),
                         granted = granted, sortMode = sortMode, showSort = showSort, prefs = prefs,
                         onToggleSort = { showSort = !showSort },
                         onSort = { m ->
@@ -669,11 +667,26 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                 }
             }
 
-            GlassNavBar(
-                selected = pager.currentPage,
-                onSelect = { i -> scope.launch { pager.animateScrollToPage(i, animationSpec = glideSpec(300)) } },
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+            Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+                PlayerArgs.watchTick   // redraw after coming back from the player
+                val lastUri = settings.getString("last_video", null)
+                val last = sortedAll?.firstOrNull { it.uri.toString() == lastUri }
+                if (last != null && !selectionMode && settings.getString("bubble_closed", null) != lastUri) {
+                    val watched = if (prefs.getBoolean("done_$lastUri", false)) last.durationMs
+                        else prefs.getLong(lastUri, 0L).coerceIn(0L, last.durationMs.coerceAtLeast(0L))
+                    LastWatchedBubble(last, watched, onClose = {
+                        settings.edit().putString("bubble_closed", lastUri).apply()
+                        PlayerArgs.watchTick++   // redraw without the bubble
+                    }) {
+                        val queue = sortedAll.orEmpty().sortedWith(byName)
+                        onPlay(queue.map { PlayItem(it.uri, it.name) }, queue.indexOfFirst { it.id == last.id }.coerceAtLeast(0))
+                    }
+                }
+                GlassNavBar(
+                    selected = pager.currentPage,
+                    onSelect = { i -> scope.launch { pager.animateScrollToPage(i, animationSpec = glideSpec(300)) } }
+                )
+            }
         }
 
 
@@ -788,7 +801,6 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
 private fun LibraryPage(
     listState: LazyListState,
     list: List<DeviceVideo>?,
-    lastVideo: String?,
     query: String,
     showSearch: Boolean,
     onToggleSearch: () -> Unit,
@@ -819,7 +831,7 @@ private fun LibraryPage(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 130.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 215.dp)
     ) {
         item(key = "library_header") {
             if (selectionMode) {
@@ -935,7 +947,6 @@ private fun LibraryPage(
                         fadeOutSpec = tween(120)
                     ),
                     selectionMode = selectionMode, selected = v.id in selectedIds,
-                    lastWatched = v.uri.toString() == lastVideo,
                     onClick = { if (selectionMode) onToggleSelect(v) else onPlayAt(i) },
                     onLongClick = { if (selectionMode) onToggleSelect(v) else onLongSelect(v) },
                     onMore = { onMore(v) })
@@ -1109,7 +1120,7 @@ private fun LinkPage(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 130.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 215.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(Modifier.enterRise(0)) {
@@ -1170,6 +1181,46 @@ private fun LinkPage(
 }
 
 // ---------------------------------------------------------------- bottom bar + dialog
+
+/** The last watched video, floating above the tabs: name and how far it was watched. */
+@Composable
+private fun LastWatchedBubble(v: DeviceVideo, watchedMs: Long, onClose: () -> Unit, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            Modifier.padding(horizontal = 24.dp).fillMaxWidth().pressScale(src, 0.96f)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xFF0B0B1A).copy(alpha = 0.85f))
+                .clickable(interactionSource = src, indication = null, onClick = onClick)
+                .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            VideoThumb(v, Modifier.width(96.dp).aspectRatio(16 / 9f).clip(RoundedCornerShape(14.dp)))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    cleanTitle(v.name), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                val frac = if (v.durationMs > 0) (watchedMs.toFloat() / v.durationMs).coerceIn(0f, 1f) else 0f
+                Box(
+                    Modifier.padding(vertical = 6.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(0.18f))
+                ) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(Purple))
+                }
+                Text("${fmtTime(watchedMs)} / ${fmtTime(v.durationMs)}", color = Color.White.copy(0.7f), fontSize = 12.sp)
+            }
+            Spacer(Modifier.width(10.dp))
+            Icon(Icons.Rounded.PlayArrow, null, tint = Color.White)
+            Spacer(Modifier.width(2.dp))
+            Icon(
+                Icons.Rounded.Close, "Close", tint = Color.White.copy(0.7f),
+                modifier = Modifier.clip(CircleShape).clickable(onClick = onClose).padding(8.dp).size(20.dp)
+            )
+        }
+    }
+}
 
 @Composable
 private fun GlassNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
@@ -1239,14 +1290,14 @@ private fun VideoRow(
     modifier: Modifier,
     selectionMode: Boolean,
     selected: Boolean,
-    lastWatched: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onMore: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    val done = remember(v.id) { prefs.getBoolean("done_${v.uri}", false) }
-    val frac = remember(v.id, done) {
+    val tick = PlayerArgs.watchTick
+    val done = remember(v.id, tick) { prefs.getBoolean("done_${v.uri}", false) }
+    val frac = remember(v.id, done, tick) {
         when {
             done -> 1f
             v.durationMs > 0 -> (prefs.getLong(v.uri.toString(), 0L).toFloat() / v.durationMs).coerceIn(0f, 1f)
@@ -1273,8 +1324,7 @@ private fun VideoRow(
                         onLongClick()
                     }
                 ),
-            RoundedCornerShape(22.dp),
-            border = if (lastWatched) AccentBorder else GlassBorder
+            RoundedCornerShape(22.dp)
         ) {
             Column {
                 Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
