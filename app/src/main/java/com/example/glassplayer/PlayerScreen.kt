@@ -795,7 +795,7 @@ fun PlayerScreen(
                                 seekSum[0] = if (goesOn) seekSum[0] + step else step
                                 hud = Hud(
                                     icon, "${if (forward) "+" else "-"}${kotlin.math.abs(seekSum[0])}s",
-                                    if (forward) Alignment.CenterEnd else Alignment.CenterStart,
+                                    Alignment.TopCenter,
                                     ms = SEEK_CHAIN_MS   // stays as long as the next tap still counts
                                 )
                             }

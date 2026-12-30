@@ -166,17 +166,16 @@ fun FoldersPage(
         if (folder != null) {
             openContent(folder)
         } else {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Folders", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                GlassChip({ dialogs.creating = true }, label = "+ New folder")
+            }
             LazyColumn(
                 state = foldersScroll,
-                modifier = Modifier.fillMaxSize().statusBarsPadding(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = BottomSpace.height + 4.dp)
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = BottomSpace.height + 4.dp)
             ) {
-                item(key = "head") {
-                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Folders", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        GlassChip({ dialogs.creating = true }, label = "+ New folder")
-                    }
-                }
                 if (folders.isEmpty()) item(key = "empty") {
                     Text("No videos found yet. You can make your own folder.", color = Color(0xFFB8BEC7))
                 }
@@ -186,6 +185,7 @@ fun FoldersPage(
                         FolderNav.open = f.key
                     }
                 }
+            }
             }
         }
     }

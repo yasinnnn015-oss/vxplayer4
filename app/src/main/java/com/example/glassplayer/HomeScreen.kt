@@ -846,13 +846,9 @@ private fun LibraryPage(
 ) {
     // left-to-right layout even when the phone language is Persian / RTL
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-    Box(Modifier.fillMaxSize()) {
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = BottomSpace.height + 4.dp)
-    ) {
-        item(key = "library_header") {
+    // the top bar (with the search box and sort panel) stays put; only the list under it scrolls
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
             if (selectionMode) {
                 SelectionBar(list, selectedIds, onExitSelect, onSelectAll, onDeleteSelected, Modifier.padding(bottom = 12.dp))
             } else {
@@ -886,9 +882,7 @@ private fun LibraryPage(
                 folderActions()
                 }
             }
-        }
 
-        item(key = "animated_search_field") {
             AnimatedVisibility(
                 visible = showSearch,
                 enter = dropEnter(),
@@ -921,9 +915,7 @@ private fun LibraryPage(
                     )
                 )
             }
-        }
 
-        item(key = "animated_sort_panel") {
             AnimatedVisibility(
                 visible = showSort && !selectionMode,
                 enter = dropEnter(),
@@ -931,8 +923,12 @@ private fun LibraryPage(
             ) {
                 SortPanel(sortMode, onSort)
             }
-        }
-
+    }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxWidth().weight(1f),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = BottomSpace.height + 4.dp)
+    ) {
         if (!granted) {
             item {
                 Glass(Modifier.fillMaxWidth(), RoundedCornerShape(24.dp)) {
@@ -978,19 +974,6 @@ private fun LibraryPage(
                     onMore = { onMore(v) })
             }
         }
-    }
-    // while selecting, the options bar stays pinned to the very top of the screen once the list is scrolled
-    val scrolled by remember(listState) {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
-    if (selectionMode && scrolled) {
-        SelectionBar(
-            list, selectedIds, onExitSelect, onSelectAll, onDeleteSelected,
-            Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                .background(PanelBg.copy(alpha = 0.94f))
-                .statusBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
-        )
     }
     }
     }
