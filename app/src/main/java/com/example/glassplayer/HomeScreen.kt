@@ -963,11 +963,7 @@ private fun LibraryPage(
         } else {
             itemsIndexed(list, key = { _, v -> v.id }) { i, v ->
                 VideoRow(v, i, prefs,
-                    Modifier.animateItem(
-                        fadeInSpec = enterSpec(420),
-                        placementSpec = null,
-                        fadeOutSpec = tween(120)
-                    ),
+                    Modifier,   // no item animation: it left ghost rows drawn over each other while the sort panel was open
                     selectionMode = selectionMode, selected = v.id in selectedIds,
                     onClick = { if (selectionMode) onToggleSelect(v) else onPlayAt(i) },
                     onLongClick = { if (selectionMode) onToggleSelect(v) else onLongSelect(v) },
