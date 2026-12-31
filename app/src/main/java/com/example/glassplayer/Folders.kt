@@ -37,6 +37,33 @@ object FolderNav {
     var page = 1   // 0 folders, 1 videos, 2 link
     var open by mutableStateOf<String?>(null)
     var list = LazyListState()   // scroll position inside the open folder
+
+    var videosList = LazyListState()   // scroll position of the main video list
+
+    // also saved on disk, so closing the app from inside a folder comes back to it
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    fun restore(ctx: Context) {
+        videosList = LazyListState(prefs(ctx).getInt("videos_index", 0), prefs(ctx).getInt("videos_offset", 0))
+        val saved = prefs(ctx).getString("open_folder", null) ?: return
+        open = saved
+        page = 0
+        list = LazyListState(prefs(ctx).getInt("folder_index", 0), prefs(ctx).getInt("folder_offset", 0))
+    }
+
+    fun saveScroll(ctx: Context) {
+        prefs(ctx).edit()
+            .putInt("videos_index", videosList.firstVisibleItemIndex)
+            .putInt("videos_offset", videosList.firstVisibleItemScrollOffset)
+            .putInt("folder_index", list.firstVisibleItemIndex)
+            .putInt("folder_offset", list.firstVisibleItemScrollOffset)
+            .apply()
+    }
+
+    /** A folder counts only while its tab is the one on screen. */
+    fun save(ctx: Context, currentPage: Int) {
+        prefs(ctx).edit().putString("open_folder", open.takeIf { currentPage == 0 }).apply()
+    }
 }
 
 /** The folders made by hand: name -> video addresses. Deleting a folder never touches the videos. */
@@ -142,6 +169,7 @@ fun FoldersPage(
     dialogs: FolderDialogState,
     active: Boolean,
     selecting: Boolean,
+    loading: Boolean,
     openContent: @Composable (VideoFolder) -> Unit
 ) {
     val folders = remember(videos, store.folders) { buildFolders(videos ?: emptyList(), store.folders) }
@@ -151,6 +179,9 @@ fun FoldersPage(
 
     // hoisted, so coming out of a folder shows the list where it was left
     val foldersScroll = rememberLazyListState()
+    // videos not read yet: wait, so the folder list doesn't flash before the saved folder
+    if (loading && FolderNav.open != null) return
+
     // going in slides from the right, coming out slides back from the left
     AnimatedContent(
         targetState = open,

@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -315,6 +316,7 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
     val clipboard = LocalClipboardManager.current
     val pager = rememberPagerState(initialPage = FolderNav.page, pageCount = { 3 })
     LaunchedEffect(pager.currentPage) { FolderNav.page = pager.currentPage }
+    LaunchedEffect(pager.currentPage, FolderNav.open) { FolderNav.save(ctx, pager.currentPage) }
     val folderStore = remember { FolderStore(ctx) }
     val folderDialogs = remember { FolderDialogState() }
 
@@ -554,6 +556,7 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         FoldersPage(
                             videos = videos, store = folderStore, dialogs = folderDialogs,
+                            loading = videos == null && granted,
                             active = pager.currentPage == 0,
                             selecting = selectionMode,
                             openContent = { folder ->
@@ -925,7 +928,8 @@ private fun LibraryPage(
             }
     }
     LazyColumn(
-        state = listState,
+        // the "Loading…" row gets its own state, or it would reset the saved position to the top
+        state = if (granted && list == null) rememberLazyListState() else listState,
         modifier = Modifier.fillMaxWidth().weight(1f),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = BottomSpace.height + 4.dp)
     ) {

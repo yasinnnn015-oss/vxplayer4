@@ -6,20 +6,19 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.lazy.rememberLazyListState
 
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        FolderNav.restore(this)
         // window colour shown before the first frame / during rotation = theme background
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF0F1B27.toInt()))
         if (Build.VERSION.SDK_INT >= 29) window.decorView.isForceDarkAllowed = false
         setContent {
             GlassTheme {
-                val videoList = rememberLazyListState()
-                HomeScreen(videoList, onPlay = { list, index ->
+                HomeScreen(FolderNav.videosList, onPlay = { list, index ->
                     PlayerArgs.queue = list
                     PlayerArgs.startIndex = index
                     startActivity(Intent(this, PlayerActivity::class.java))
@@ -28,6 +27,11 @@ class MainActivity : ComponentActivity() {
                 })
             }
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        FolderNav.saveScroll(this)
     }
 
     override fun onResume() {
