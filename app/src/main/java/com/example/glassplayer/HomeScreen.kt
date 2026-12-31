@@ -1,5 +1,9 @@
 package com.example.glassplayer
 
+import kotlin.math.roundToInt
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
@@ -355,7 +359,17 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
     var pendingDeleteMany by remember { mutableStateOf<List<DeviceVideo>?>(null) }   // waiting for the system confirmation (API 30+)
     var queueRest by remember { mutableStateOf<List<DeviceVideo>>(emptyList()) }      // API 29: videos still waiting their turn
     var resumeQueue: () -> Unit = {}
-    if (dlg != null) lastDlg = dlg
+    // the menu and the popups are kept apart, so each keeps its content while it closes
+    var lastMenu by remember { mutableStateOf<Dlg.Menu?>(null) }
+    (dlg as? Dlg.Menu)?.let { lastMenu = it }
+    if (dlg != null && dlg !is Dlg.Menu) lastDlg = dlg
+    // popups opened from the three-dots menu close back to it
+    fun closePopup() {
+        dlg = when (dlg) {
+            is Dlg.Rename, is Dlg.Delete, is Dlg.Details -> lastMenu
+            else -> null
+        }
+    }
 
     suspend fun load() {
         val fresh = withContext(Dispatchers.IO) { runCatching { loadVideos(ctx) }.getOrNull() }
@@ -537,7 +551,7 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
         if (q.isEmpty()) sortedAll else sortedAll?.filter { it.name.contains(q, ignoreCase = true) }
     }
     BackHandler(enabled = selectionMode && dlg == null) { exitSelection() }
-    BackHandler(enabled = dlg != null) { dlg = null }
+    BackHandler(enabled = dlg != null) { closePopup() }
     BackHandler(enabled = showSort) { showSort = false }
 
     LaunchedEffect(pager.currentPage, FolderNav.open) { exitSelection() }
@@ -714,20 +728,9 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
 
         FolderDialogs(videos, folderStore, folderDialogs)
 
-        GlassDialog(visible = dlg != null, onDismiss = { dlg = null }) {
-            // popup -> popup (e.g. Menu -> Rename / Delete): the content glides over to the next one,
-            // same motion as the player's menus
-            AnimatedContent(
-                targetState = lastDlg,
-                transitionSpec = {
-                    (fadeIn(enterSpec(260, 90)) + slideInVertically(enterSpec(340)) { it / 14 }) togetherWith
-                        fadeOut(exitSpec(120)) using SizeTransform(clip = true) { _, _ -> glideSpec(340) }
-                },
-                label = "dialogContent"
-            ) { target ->
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            when (val d = target) {
-                is Dlg.Menu -> {
+        // the three-dots menu comes up from the bottom
+        GlassDialog(visible = dlg != null && dlg !is Dlg.DeleteMany, onDismiss = { dlg = null }, bottomSheet = true) {
+            lastMenu?.let { d ->
                     // forced left-to-right so the two options always sit on the left side of the popup,
                     // even when the phone language is Persian / RTL
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -751,11 +754,27 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                             GlassActionRow("Video Details", onClick = { dlg = Dlg.Details(d.v) }, icon = Icons.Rounded.Info)
                         }
                     }
-                }
+            }
+        }
+
+        GlassDialog(visible = dlg != null && dlg !is Dlg.Menu, onDismiss = { closePopup() }) {
+            // popup -> popup: the content glides over to the next one,
+            // same motion as the player's menus
+            AnimatedContent(
+                targetState = lastDlg,
+                transitionSpec = {
+                    (fadeIn(enterSpec(260, 90)) + slideInVertically(enterSpec(340)) { it / 14 }) togetherWith
+                        fadeOut(exitSpec(120)) using SizeTransform(clip = true) { _, _ -> glideSpec(340) }
+                },
+                label = "dialogContent"
+            ) { target ->
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when (val d = target) {
+                is Dlg.Menu -> {}   // shown in the bottom sheet
                 is Dlg.Details -> {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            VideoDetails(d.v) { dlg = null }
+                            VideoDetails(d.v) { closePopup() }
                         }
                     }
                 }
@@ -787,7 +806,7 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                         )
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        GlassChip({ dlg = null }, Modifier.width(140.dp).height(52.dp), label = "Cancel")
+                        GlassChip({ closePopup() }, Modifier.width(140.dp).height(52.dp), label = "Cancel")
                         GradientButton("Save", null, {
                             doRename(d.v, renameText)
                             dlg = null
@@ -802,7 +821,7 @@ fun HomeScreen(videoList: LazyListState, onPlay: (List<PlayItem>, Int) -> Unit) 
                     )
                     Text("The file will be removed from your phone.", color = Color.White.copy(0.6f), fontSize = 13.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        GlassChip({ dlg = null }, Modifier.width(140.dp).height(52.dp), label = "Cancel")
+                        GlassChip({ closePopup() }, Modifier.width(140.dp).height(52.dp), label = "Cancel")
                         GradientButton("Delete", null, {
                             doDelete(d.v)
                             dlg = null
@@ -1290,16 +1309,58 @@ private fun NavItem(icon: ImageVector, label: String, active: Boolean, onClick: 
 }
 
 @Composable
-internal fun GlassDialog(visible: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun GlassDialog(
+    visible: Boolean, onDismiss: () -> Unit, bottomSheet: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
     Box(Modifier.fillMaxSize()) {
         Scrim(visible, onDismiss, 0.55f)
-        PopIn(visible, Modifier.align(Alignment.Center)) {
-            PopupPanel(
-                Modifier.padding(24.dp).widthIn(max = 420.dp).fillMaxWidth()
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
-                RoundedCornerShape(28.dp)
+        if (bottomSheet) {
+            // how far the finger has pulled the sheet down
+            var drag by remember { mutableFloatStateOf(0f) }
+            LaunchedEffect(visible) { if (visible) drag = 0f }
+            val closeAt = with(LocalDensity.current) { 90.dp.toPx() }
+            AnimatedVisibility(
+                visible, Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(enterSpec(340)) { it },
+                exit = slideOutVertically(exitSpec(220)) { it }
             ) {
-                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+                PopupPanel(
+                    Modifier.widthIn(max = 520.dp).fillMaxWidth()
+                        .offset { IntOffset(0, drag.roundToInt()) }
+                        .draggable(
+                            rememberDraggableState { drag = (drag + it).coerceAtLeast(0f) },
+                            Orientation.Vertical,
+                            onDragStopped = {
+                                if (drag > closeAt) onDismiss()
+                                else animate(drag, 0f) { value, _ -> drag = value }
+                            }
+                        )
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+                    RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                ) {
+                    Column(
+                        Modifier.navigationBarsPadding().padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // grab handle
+                        Box(
+                            Modifier.align(Alignment.CenterHorizontally).size(40.dp, 4.dp)
+                                .background(Color.White.copy(0.35f), CircleShape)
+                        )
+                        content()
+                    }
+                }
+            }
+        } else {
+            PopIn(visible, Modifier.align(Alignment.Center)) {
+                PopupPanel(
+                    Modifier.padding(24.dp).widthIn(max = 420.dp).fillMaxWidth()
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+                    RoundedCornerShape(28.dp)
+                ) {
+                    Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+                }
             }
         }
     }
